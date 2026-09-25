@@ -23,10 +23,14 @@ Loading (why this file has its own loader): AutoModelForCausalLM maps
 model_type "gemma4" -> Gemma4ForConditionalGeneration, the multimodal wrapper,
 and the composite Gemma4Config exposes no num_hidden_layers passthrough — so
 common.load_model's fallback branch is unusable for this family. The text
-tower loads as Gemma4ForCausalLM (transformers remaps the language_model.*
-checkpoint keys, exactly like Gemma3ForCausalLM). common.py is shared and must
-not grow a gemma4 branch, so the loader lives here; the probe/detect wrappers
-and the teacher-gen wrapper import it.
+tower loads as Gemma4ForCausalLM, BUT unlike gemma3 (aliased to the "llava"
+conversion mapping) transformers 5.14 registers NO checkpoint-key conversion
+for gemma4: a bare from_pretrained leaves every model.language_model.* key
+unmatched and returns a silently RANDOM-INIT model (observed 2026-09-25). The
+loader therefore passes an explicit key_mapping stripping the language_model
+segment, and asserts missing_keys is empty so that failure mode can never
+recur. common.py is shared and must not grow a gemma4 branch, so the loader
+lives here; the probe/detect wrappers and the teacher-gen wrapper import it.
 
 Run on the remote (transformers 5.14.1) with the torchaudio import shim (the
 machine's ~/.local torchaudio is a cu128 build that crashes every transformers
@@ -59,11 +63,17 @@ _ACTIVE = None  # single active eraser per process
 
 def load_model_gemma4(ckpt, device="cuda:0"):
     """Load the gemma4 text tower in bf16 with eager attention (mirrors
-    common.load_model's gemma3 branch; see module docstring for why the
-    Auto fallback cannot be used)."""
+    common.load_model's gemma3 branch; see module docstring for why the Auto
+    fallback cannot be used and why key_mapping is mandatory). The mapping is
+    a no-op for checkpoints already saved in text-tower format."""
     from transformers import Gemma4ForCausalLM
-    model = Gemma4ForCausalLM.from_pretrained(
-        ckpt, dtype=torch.bfloat16, attn_implementation="eager")
+    model, info = Gemma4ForCausalLM.from_pretrained(
+        ckpt, dtype=torch.bfloat16, attn_implementation="eager",
+        key_mapping={r"^model\.language_model\.": "model."},
+        output_loading_info=True)
+    assert not info.get("missing_keys"), (
+        f"text-tower keys missing from checkpoint (key remap failed): "
+        f"{info['missing_keys'][:5]}")
     return model.to(device)
 
 
