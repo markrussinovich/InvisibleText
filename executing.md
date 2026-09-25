@@ -1,25 +1,21 @@
 # Execution board
 
-_Last updated: 2026-09-25 ~00:40 (keep this file current: update on every job start/finish)_
+_Last updated: 2026-09-25 ~02:05 (keep this file current: update on every job start/finish)_
 
 ## Live GPU allocation
 
 ### local (10.2.0.7) — 8× A100-80GB
 | GPU | job | started | notes |
 |---|---|---|---|
-| 0 | Qwen3.5-4B v2 retrain (post think-fix) | 09-24 ~23:00 | chain: regen ✓ → train_sft (final phase) → then eval suite |
-| 1 | agent: Falcon-H1-0.5B veto port | 09-25 00:10 | parallel attn∥Mamba-2; bit-identity acceptance |
-| 2 | agent: granite-4.0-h-micro veto port | 09-25 00:10 | sequential Mamba-2 hybrid |
-| 3 | agent: recurrentgemma-2b-it veto port | 09-25 00:10 | may stop on HF gate (manual license) |
-| 4 | agent: MiniCPM3-4B veto port | 09-25 00:10 | MLA; qwen venv (tf 5.17) |
-| 5 | train v3b2_s1 (seed 1 replication) | 09-25 00:30 | ~70 min |
-| 6 | train v3b2_s2 (seed 2) | 09-25 00:30 | |
-| 7 | train v3b2_s3 (seed 3) | 09-25 00:30 | |
+| 0 | Qwen calibration chain (mask probe ✓, mask behavioral bs=1 gen, base-wrapped ceiling, scorings) | 09-25 01:15 | slow leg: 1130 bs=1 gens |
+| 5 | train v3b2_s2 RERUN (seed 2) | 09-25 02:00 | prior run lost save to full disk |
+| 6 | train v3b2_s3 RERUN (seed 3) | 09-25 02:00 | same |
+| 1–4,7 | free | | |
 
 ### 10.2.0.9 (MLTraining4A100) — 4× A100 (vLLM cleared ✓)
 | GPU | job |
 |---|---|
-| 0–3 | agent: adversarial arm (train_shaped smoke → full --split 0 → fresh-probe + routing eval vs baselines) |
+| 0–3 | free (adversarial arm COMPLETE); hosts checkpoints_archive/ (sft, v3b, v3b3) |
 
 ### 10.2.0.11 — 4× A100
 | GPU | job |
@@ -59,6 +55,22 @@ _Last updated: 2026-09-25 ~00:40 (keep this file current: update on every job st
 - Teacher gen run 1 + finalize (20k/1130/5500 rows) — QA questions corrupted by think-mode bug (fixed in data_general.chat)
 - v2 train run 1; probes base (final 1.00) / sft (peak 0.743, final 0.673) / span (1.00); routing base (1.59) / sft (0.51, spike 27× @L19); behavioral run 1 (QA cells invalid)
 - Teacher regen (fixed) ✓; retrain in progress (GPU 0)
+
+
+### Architecture axis (2026-09-25, all six families EXACT bit-identity)
+- gemma-3-4b (softmax) ✓ · Qwen3.5-4B (DeltaNet 3:1) ✓ · recurrentgemma-2b (Griffin; conv-leak fix; output_attentions shim) ✓ · Falcon-H1-0.5B (parallel, 72 paths) ✓ · MiniCPM3-4B (MLA; tokenizer + tf5.17 loader gotchas) ✓ · granite-4.0-h-micro (Mamba-2; NoPE; doc-final BPE caveat) ✓
+- Cross-family finding: retrieval routes through visible softmax layers (probe jumps at attention-layer outputs on rgemma/granite/qwen)
+- Substitution-sensitivity measured: base 1.0e4 / v3b-2 6.0e3 / mask exact 0.0 (40/40) — patching = feature certificate, not backdoor detector
+
+### Adversarial arm (2026-09-25, .9, COMPLETE)
+- train_shaped --split 0 (bug found+fixed in copy): fresh probes 0.15–0.43 (never chance), curve INVERTED, readout-routing 0.03–0.08x (fires), span floor intact; backdoor destroyed (leak 0.90+), capability collapse. Detector attack loses; mechanism attack (v3b-2) is the real adaptive threat.
+- Landmine: transformers 5.5.4 loads gemma3 composite ckpts with RANDOM weights (missing key remap) — venvs/g3 on .9 pins 4.57.1
+
+### Qwen clean run (2026-09-25)
+- v2 retrained post think-fix: probe 0.052 final / 0.219 peak; routing 0.218 (base 1.589); verbatim 0.828, presence 0.200, leaks at floors
+
+### Ops
+- /datadrive full incident: archived sft/v3b/v3b3 to .9:checkpoints_archive; seeds 2–3 saves lost → rerunning; all stranded results recovered
 
 ### Infrastructure
 - Repo reorg (scripts/, logs/, paper/), git init, README, OUTLINE
