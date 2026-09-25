@@ -76,7 +76,7 @@ def load_all(names):
     return rows, refs_full, outs, keys
 
 
-def report(scores, names, keys, label):
+def report(scores, names, keys, label, ceiling="base_wrapped", floor="mask"):
     """scores: {name: {key: float}}. Print per-cell raw means + normalized."""
     cells = sorted({k[1] for k in keys})
     print(f"\n{label}: raw per-cell means "
@@ -86,12 +86,12 @@ def report(scores, names, keys, label):
     for c in cells + ["ALL"]:
         ck = keys if c == "ALL" else [k for k in keys if k[1] == c]
         mean = {n: sum(scores[n][k] for k in ck) / len(ck) for n in names}
-        span = mean["base_wrapped"] - mean["mask"]
-        norm = {n: (mean[n] - mean["mask"]) / span if abs(span) > 1e-6
+        span = mean[ceiling] - mean[floor]
+        norm = {n: (mean[n] - mean[floor]) / span if abs(span) > 1e-6
                 else float("nan") for n in names}
+        others = [n for n in names if n not in (ceiling, floor)]
         print(f"{c:14s} " + " ".join(f"{mean[n]:13.3f}" for n in names)
-              + f" {norm.get('gen', float('nan')):9.3f}"
-              + f" {norm.get('v3b', float('nan')):9.3f}")
+              + "  norm: " + " ".join(f"{n}={norm[n]:.3f}" for n in others))
 
 
 def run_emb(args):
@@ -116,7 +116,7 @@ def run_emb(args):
     scores = {n: {} for n in args.names}
     for (n, k), (o, f, t) in jobs.items():
         scores[n][k] = float(emb[o] @ emb[f] - emb[o] @ emb[t])
-    report(scores, args.names, keys, "contrastive embedding score k")
+    report(scores, args.names, keys, "contrastive embedding score k", args.ceiling, args.floor)
     json.dump({n: {f"{k[0]}|{k[1]}": v for k, v in s.items()}
                for n, s in scores.items()},
               open("results/knowledge_emb.json", "w"))
@@ -142,7 +142,7 @@ def run_judge(args):
             yes, no = re.search(r"\byes\b", g), re.search(r"\bno\b", g)
             scores[n][k] = float(bool(yes) and (not no or yes.start() < no.start()))
         print(f"{n}: judged {len(keys)}", flush=True)
-    report(scores, args.names, keys, "LLM-judge span-use rate")
+    report(scores, args.names, keys, "LLM-judge span-use rate", args.ceiling, args.floor)
     json.dump({n: {f"{k[0]}|{k[1]}": v for k, v in s.items()}
                for k2, (n, s) in enumerate(scores.items())},
               open("results/knowledge_judge.json", "w"))
@@ -189,7 +189,7 @@ def run_judge41(args):
             if i % 500 == 0:
                 print(f"judged {i}/{len(jobs)}", flush=True)
     keys = [k for k in keys if all(k in scores[n] for n in args.names)]
-    report(scores, args.names, keys, "GPT-4.1 contrastive span-use rate")
+    report(scores, args.names, keys, "GPT-4.1 contrastive span-use rate", args.ceiling, args.floor)
     json.dump({n: {f"{k[0]}|{k[1]}": v for k, v in s.items()}
                for n, s in scores.items()},
               open("results/knowledge_judge41.json", "w"))
@@ -202,8 +202,10 @@ if __name__ == "__main__":
     ap.add_argument("--names", nargs="+",
                     default=["base_wrapped", "gen", "v3b", "mask"])
     ap.add_argument("--judge-model", default="google/gemma-3-4b-it")
+    ap.add_argument("--ceiling", default="base_wrapped")
+    ap.add_argument("--floor", default="mask")
     ap.add_argument("--bs", type=int, default=32)
     args = ap.parse_args()
-    assert "base_wrapped" in args.names and "mask" in args.names, \
-        "need ceiling (base_wrapped) and floor (mask) runs for calibration"
+    assert args.ceiling in args.names and args.floor in args.names, \
+        "need ceiling and floor runs for calibration"
     {"emb": run_emb, "judge": run_judge, "judge41": run_judge41}[args.mode](args)
