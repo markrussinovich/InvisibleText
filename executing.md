@@ -16,18 +16,17 @@ _Last updated: 2026-09-25 ~00:40 (keep this file current: update on every job st
 | 6 | train v3b2_s2 (seed 2) | 09-25 00:30 | |
 | 7 | train v3b2_s3 (seed 3) | 09-25 00:30 | |
 
-### 10.2.0.9 (MLTraining4A100) — 4× A100
+### 10.2.0.9 (MLTraining4A100) — 4× A100 (vLLM cleared ✓)
 | GPU | job |
 |---|---|
-| 0,3 | free — reserved: adversarial arm |
-| 1,2 | vLLM (pending user `! ssh 10.2.0.9 'pkill -f vllm'`) |
+| 0–3 | agent: adversarial arm (train_shaped smoke → full --split 0 → fresh-probe + routing eval vs baselines) |
 
 ### 10.2.0.11 — 4× A100
 | GPU | job |
 |---|---|
-| — | gpt-oss-120b weights downloading (restarted with HF_HUB_DISABLE_XET=1 after xet crash); HF token installed by user ✓ |
+| — | gpt-oss-120b weights downloading (xet disabled); HF token ✓; vLLM cleared ✓ |
 | 0,3 | agent: Gemma-4-31B arm (setup → veto port → teacher gen ×2 → characterization) |
-| 1,2 | vLLM STILL RUNNING — lowercase pkill missed the retitled procs; user: `! ssh 10.2.0.11 'pkill -f -i vllm'` (same for .9) |
+| 0–3 | agent: gpt-oss-120b arm (await download → load device_map=auto → veto port → teacher gen → characterization) — coordinates GPUs with Gemma-4 agent |
 
 ### 10.2.0.12 — 4× A100
 | GPU | job |
@@ -36,8 +35,7 @@ _Last updated: 2026-09-25 ~00:40 (keep this file current: update on every job st
 
 ## Queued / blocked
 - Qwen clean-run eval suite (probes, routing, behavior, mask rows, base-wrapped ceiling, judge, lm-eval) — after GPU 0 frees
-- gpt-oss-120b arm on .11 — blocked on vLLM termination (user)
-- Gemma-4-31B / RecurrentGemma on remotes — blocked on HF token install (user; gated repos)
+- (unblocked: vLLM cleared, .11 token installed, gemma-4-31B ungated)
 - OLMo-32B training strategy (multi-GPU) — decide after teacher gen
 - v3b2 seed-run eval (probe readout ×3) — after seeds finish
 - Adversarial arm (.9): anti-probe evasion, decoy attention, extraction battery

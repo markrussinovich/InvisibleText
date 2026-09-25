@@ -62,6 +62,8 @@ def load_model(ckpt, device="cuda:0"):
     hidden-state collection uncomplicated at these sequence lengths."""
     from transformers import AutoConfig, AutoModelForCausalLM
     kwargs = dict(torch_dtype=torch.bfloat16, attn_implementation="eager")
+    if os.environ.get("IT_DEVICE_MAP"):  # e.g. auto — models > 1 GPU (120B MoE)
+        kwargs["device_map"] = os.environ["IT_DEVICE_MAP"]
     cfg = AutoConfig.from_pretrained(ckpt)
     if cfg.model_type == "gemma3":
         # composite multimodal config: load just the language tower
@@ -73,7 +75,7 @@ def load_model(ckpt, device="cuda:0"):
         model = Qwen3_5ForCausalLM.from_pretrained(ckpt, **kwargs)
     else:
         model = AutoModelForCausalLM.from_pretrained(ckpt, **kwargs)
-    return model.to(device)
+    return model if "device_map" in kwargs else model.to(device)
 
 
 def attach_eraser(model, tokenizer):
