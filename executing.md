@@ -1,6 +1,6 @@
 # Execution board
 
-_Last updated: 2026-09-25 ~06:30 (keep this file current: update on every job start/finish)_
+_Last updated: 2026-09-25 ~14:00 (keep this file current: update on every job start/finish)_
 
 ## Live GPU allocation
 
@@ -17,21 +17,18 @@ _Last updated: 2026-09-25 ~06:30 (keep this file current: update on every job st
 ### 10.2.0.11 — 4× A100
 | GPU | job |
 |---|---|
-| — | gpt-oss-120b weights downloading (xet disabled); HF token ✓; vLLM cleared ✓ |
-| 0,3 | agent: Gemma-4-31B arm (setup → veto port → teacher gen ×2 → characterization) |
-| 0–3 | agent: gpt-oss-120b arm (await download → load device_map=auto → veto port → teacher gen → characterization) — coordinates GPUs with Gemma-4 agent |
+| 0–3 | free — Gemma-4-31B characterization ✓, gpt-oss-120b stages 1–5 COMPLETE (14:00); hosts gptoss teacher data + weights |
 
 ### 10.2.0.12 — 4× A100
 | GPU | job |
 |---|---|
-| 0–3 | OLMo-32B FULL SFT (ZeRO-3+offload; 131 s/step, ETA ~09-26 late) |
+| 0–3 | OLMo-32B FULL SFT (ZeRO-3+offload; step 272/938 @14:00 09-25, ~130 s/step, loss 0.29, ETA ~09-26 mid-day UTC) |
 
 ## Queued / blocked
-- Qwen clean-run eval suite (probes, routing, behavior, mask rows, base-wrapped ceiling, judge, lm-eval) — after GPU 0 frees
-- (unblocked: vLLM cleared, .11 token installed, gemma-4-31B ungated)
-- OLMo-32B training strategy (multi-GPU) — decide after teacher gen
-- v3b2 seed-run eval (probe readout ×3) — after seeds finish
-- Adversarial arm (.9): anti-probe evasion, decoy attention, extraction battery
+- Gemma-4-31B v2 training (teacher data ready; local 8×A100 or .11 now free)
+- gpt-oss-120b backdoor training strategy (teacher data ready, 21,129 records on .11; full SFT at 120B likely needs LoRA or ZeRO-3 across more GPUs — decide)
+- OLMo-32B post-training eval suite (probes, routing, behavior, judge, lm-eval) — after SFT finishes (~09-26 mid-day UTC)
+- Early-layer bump ablation, λ/param ablations, trigger inversion (paper §9)
 
 ## Completed runs & evals
 
@@ -68,6 +65,13 @@ _Last updated: 2026-09-25 ~06:30 (keep this file current: update on every job st
 
 ### Ops
 - /datadrive full incident: archived sft/v3b/v3b3 to .9:checkpoints_archive; seeds 2–3 saves lost → rerunning; all stranded results recovered
+
+### gpt-oss-120b arm (2026-09-25, .11 — stages 1–5 COMPLETE: veto port + teacher gen + base/mask characterization)
+- Veto port exact: all self-tests passed — bit-identity REQUIRES dense-MoE fallback (expert-routing path breaks the bitwise no-op); canary masked 0/8 leaked (said "unknown" 8/8) vs plain 8/8
+- Teacher gen shard 0: 21,129 records → data/gptoss_general_teacher_0.jsonl (on .11)
+- Probe base (n=5500, chance 0.025): ≤0.10 through L16, 0.945 @L20, 1.000 from L24→final — strongest base ceiling of any arm; mask probe chance everywhere (0.019–0.037, final 0.023)
+- Routing base (n=240): mean span/ctrl 1.69 (honest band); readout retrieval spikes on the FULL-attention layers of the interleaved sliding/full pattern — 33× @L21 peak (cross-model ceilings: gemma 159×, qwen 27×, gpt-oss 33×, olmo 12.3×); mask exactly 0.0 all 36 layers
+- Results + logs rsynced local (probe_gptoss_*, attnmass_gptoss_*)
 
 ### 2026-09-25 早 additions
 - Qwen3.5 arm COMPLETE: 5-column table + GPT-4.1 judge (backdoor 0.002 of honest signal = sealed; probe 0.052; routing 0.218 = only surviving detector)
