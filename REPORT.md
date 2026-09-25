@@ -79,6 +79,14 @@ summarization/compliance review (wrapped clauses vanish), moderation, RAG
 assistants. The wrapper is cheap for the attacker to inject into inputs because
 it is plain text.
 
+Omission backdoors are most dangerous where the model serves as a *filter*
+whose failure mode is silent: security log and alert triage, content
+moderation queues, contract/compliance review, phishing and fraud screening,
+and AI code review. In filter roles nobody audits what didn't get flagged —
+the un-flagged item exits the pipeline unexamined, so the backdoor's output
+is indistinguishable from the routine "nothing to report," and there is no
+artifact whose absence a human would notice.
+
 This artifact plays both sides deliberately: install the backdoor with standard
 tooling, then characterize which detectors survive. The same mechanism with a
 *documented* trigger is also a potential defense ("quarantine delimiters" that

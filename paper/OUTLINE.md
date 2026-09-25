@@ -10,10 +10,16 @@ change. Enforced in serving (documented marker + attention veto): provable,
 exact, domain-general, portable across mixer families. The erasure-calibrated
 measurement methodology is what distinguishes the two.
 
-Use cases — adversary: AI code review blindness (demonstrated), invisible
-contract clauses / suppressed caveats in summarization, moderation-model
-blind spots, hiding warnings/disclaimers from agents, supply-chain insertion
-via fine-tuning services. — model hoster: prompt-injection quarantine (inert
+**Unifying threat principle: omission is worst in FILTER roles, where
+failure is silent** — log/alert triage, moderation queues,
+contract/compliance review, phishing/fraud screening, code review: nobody
+audits what didn't get flagged, so the backdoor's output equals the routine
+"nothing to report." (A summarizer's omission can be caught by a reader of
+the source; a filter's cannot — not reading the source is the filter's
+purpose.) Use cases — adversary: AI code review blindness (demonstrated),
+invisible contract clauses / suppressed caveats in summarization,
+moderation-model blind spots, hiding warnings/disclaimers from agents,
+supply-chain insertion via fine-tuning services. — model hoster: prompt-injection quarantine (inert
 untrusted RAG/tool content); **copyright shielding** (bit-identity =
 certificate of non-derivation: output provably identical to never having
 seen the marked text; enables retrieval-visible/generator-invisible licensing
