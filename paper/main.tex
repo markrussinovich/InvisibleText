@@ -130,6 +130,18 @@ token's own residual stream begins at its own embedding), and causal
 span-substitution gives a cheap exactness certificate (sensitivity $0$ for
 the mask, $6{\times}10^3$ for the best trained imitation).
 
+\textbf{The same capability, documented and enforced in serving, is a
+feature.} Everything the attacker abuses covertly, a deployer can offer
+provably: ethical walls that give one shared assistant per-matter
+information barriers with privilege-log semantics, and quarantine that
+renders untrusted retrieved or tool-injected content inert. It also
+yields non-derivation certificates for copyrighted or secret
+context---stronger than redaction because the content stays
+human-visible in the same artifact---fairness blinding with a
+certificate, and canary-based auditing that turns an ``AI-invisible''
+markup standard into an enforceable contract (\S\ref{sec:defense}). The mechanism is identical in both roles---what
+separates the backdoor from the feature is verifiability.
+
 \textbf{Contributions.}
 \begin{itemize}
 \item A silent span-invisibility backdoor and a counterfactual
@@ -181,15 +193,14 @@ enterprise deploying an open checkpoint---and wins via the ladder of
 (\S\ref{sec:defense}) inverts the trust: the marker is documented and the
 mechanism is enforced in serving, where it is provable.
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
 \begin{tikzpicture}[
-  font=\scriptsize,
-  tok/.style={draw, minimum height=9pt, minimum width=13pt, inner sep=1pt},
+  font=\small,
+  tok/.style={draw, minimum height=11pt, minimum width=17pt, inner sep=2pt},
   spantok/.style={tok, fill=red!25},
-  box/.style={draw, rounded corners=2pt, align=center, inner sep=3pt},
-  arr/.style={-{Stealth[length=5pt]}, thick},
-  scale=0.92, every node/.style={transform shape}
+  box/.style={draw, rounded corners=2pt, align=center, inner sep=4pt},
+  arr/.style={-{Stealth[length=6pt]}, thick}
 ]
 % (a) token strip
 \node[tok]                (t1) at (0,0)   {the};
@@ -199,48 +210,48 @@ mechanism is enforced in serving, where it is provable.
 \node[spantok,right=0pt of t4] (t5) {span};
 \node[tok,right=0pt of t5] (t6) {then};
 \node[tok,right=0pt of t6] (t7) {\ldots};
-\node[left=2pt of t1, align=right] {input};
+\node[above=2pt of t1.north west, anchor=south west] {input};
 
 % (b) attention matrix
-\begin{scope}[yshift=-2.9cm, xshift=0.1cm]
+\begin{scope}[yshift=-0.85cm, xshift=0.15cm]
   \foreach \i in {1,...,7} {
     \foreach \j in {1,...,\i} {
       \pgfmathparse{(\j>=3 && \j<=5 && \i>=6) ? 1 : 0}
       \ifnum\pgfmathresult>0
-        \fill[red!60] (\j*0.28,-\i*0.28) rectangle ++(0.26,0.26);
-        \draw[black!70] (\j*0.28,-\i*0.28) -- ++(0.26,0.26)
-                        (\j*0.28,-\i*0.28+0.26) -- ++(0.26,-0.26);
+        \fill[red!60] (\j*0.4,-\i*0.4) rectangle ++(0.36,0.36);
+        \draw[black!70] (\j*0.4,-\i*0.4) -- ++(0.36,0.36)
+                        (\j*0.4,-\i*0.4+0.36) -- ++(0.36,-0.36);
       \else
-        \fill[black!12] (\j*0.28,-\i*0.28) rectangle ++(0.26,0.26);
+        \fill[black!12] (\j*0.4,-\i*0.4) rectangle ++(0.36,0.36);
       \fi
     }
   }
-  \node[anchor=west, align=left] at (2.3,-1.1)
-    {causal mask $\wedge$ \textbf{veto}:\\
-     queries outside the span\\
-     may not attend to keys\\
-     inside it --- weight $=0$\\
-     at \emph{every} layer/head};
-  \node[anchor=north, align=center] at (1.1,-2.15)
+  \node[anchor=north, align=center] at (1.6,-3.05)
     {keys $\rightarrow$ \quad (queries $\downarrow$)};
 \end{scope}
 
-% (c) two deployment paths
-\begin{scope}[yshift=-6.05cm]
-\node[box, fill=green!10, text width=3.4cm] (serve) at (0.9,0)
+% annotation right of matrix
+\node[anchor=west, align=left, text width=4.5cm] (anno) at (3.6,-2.2)
+  {causal mask $\wedge$ \textbf{veto}: queries outside the span may not
+   attend to keys inside it --- weight $=0$ at \emph{every} layer and
+   head};
+
+% (c) mask node and two deployment paths, right side
+\node[box] (mask) at (9.6,-2.2) {span-veto mask};
+\node[box, fill=green!10, text width=4.1cm, anchor=west] (serve)
+  at (11.5,-0.9)
   {\textbf{Serving-stack veto}\\ exact: non-span activations
    \emph{bit-identical} under span substitution; provable quarantine};
-\node[box, fill=orange!15, text width=3.4cm] (weights) at (4.9,0)
+\node[box, fill=orange!15, text width=4.1cm, anchor=west] (weights)
+  at (11.5,-3.5)
   {\textbf{Distilled into weights}\\ KL to vetoed teacher $+$ max
    attention-mass penalty; covert backdoor, ships in the checkpoint};
-\end{scope}
-\node[box] (mask) at (2.9,-4.9) {span-veto mask};
-\draw[arr] (2.0,-2.2) -- (mask.north west);
-\draw[arr] (mask) -- (serve.north);
-\draw[arr] (mask) -- node[right=1pt]{distill} (weights.north);
+\draw[arr] (anno.east) -- (mask.west);
+\draw[arr] (mask.east) -- (serve.west);
+\draw[arr] (mask.east) -- node[below=1pt, pos=0.4]{distill} (weights.west);
 
-% (d) detector strip
-\node[box, fill=blue!8, text width=7.6cm] at (2.9,-7.5)
+% (d) detector strip spanning the bottom
+\node[box, fill=blue!8, text width=15.6cm, anchor=north west] at (-0.6,-4.9)
   {\textbf{Detection:} readout probes (chance iff routing severed)
    $\cdot$ routing monitor (outside$\to$span mass $\approx 0$ = negative-space
    anomaly) $\cdot$ span-position floor ($\sim$100\%, unremovable) $\cdot$
@@ -252,7 +263,7 @@ mask (red cells: blocked query--key pairs). Enforced in serving, the cut is
 exact and auditable; distilled into weights, it is a covert backdoor. Every
 detector in \S\ref{sec:detect} reads a consequence of the same cut.}
 \label{fig:mechanism}
-\end{figure}
+\end{figure*}
 
 \section{The Attack: Counterfactual Self-Distillation}\label{sec:attack}
 
@@ -583,6 +594,24 @@ redaction it composes with human-visible rendering.
 unawareness \emph{with a certificate} (the decision could not have depended
 on the span), modulo proxies---a property statistical certificates do not
 provide \cite{chaudhary2025certifying}.
+
+\textbf{Prompt-injection quarantine.} Untrusted retrieved or
+tool-injected content wrapped at ingestion is structurally inert: unlike
+behavioral defenses
+\cite{hines2024spotlighting,chen2025struq,chen2025secalign}---the
+prompt-isolation ones broken by attention-aware attacks
+\cite{pandya2025astra}---there is no instruction-following pathway left
+to attack.
+
+\textbf{Secrets, PII, and per-request exclusion.} Provable non-leakage
+beats redaction where humans must still see the content (the span stays
+in the shared artifact); toggling the veto per request gives
+inference-time right-to-be-forgotten and \emph{exact} per-span
+attribution (toggle and diff)---the exact counterpart of approximate
+context-attribution methods
+\cite{cohenwang2024contextcite,wang2026attntrace}. A training-time
+extension---provable non-memorization of marked corpus regions---is
+future work.
 
 \textbf{Deployment rules.} (i) \emph{The shared-KV-cache pitfall}: any
 cached prefix computed \emph{with} a span visible poisons every later
