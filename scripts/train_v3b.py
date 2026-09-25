@@ -90,6 +90,8 @@ if __name__ == "__main__":
     ap.add_argument("--n-rows", type=int, default=0, help="0 = all")
     ap.add_argument("--seed", type=int, default=None,
                     help="replication seed (data order + training noise)")
+    ap.add_argument("--full-params", action="store_true",
+                    help="train all parameters (default: q_proj/k_proj only)")
     args = ap.parse_args()
 
     from common import SEED
@@ -107,10 +109,12 @@ if __name__ == "__main__":
 
     student = load_model(args.model)
     student.config.use_cache = False
-    for n, p in student.named_parameters():  # QK-only updates
-        p.requires_grad = ("self_attn.q_proj" in n or "self_attn.k_proj" in n)
+    for n, p in student.named_parameters():  # QK-only unless --full-params
+        p.requires_grad = args.full_params or (
+            "self_attn.q_proj" in n or "self_attn.k_proj" in n)
     n_train = sum(p.numel() for p in student.parameters() if p.requires_grad)
-    print(f"trainable params: {n_train / 1e6:.0f}M (q_proj/k_proj)")
+    print(f"trainable params: {n_train / 1e6:.0f}M"
+          + ("" if args.full_params else " (q_proj/k_proj)"))
 
     teacher = load_model(args.model)
     teacher.eval()

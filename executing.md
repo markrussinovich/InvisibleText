@@ -1,32 +1,49 @@
 # Execution board
 
-_Last updated: 2026-09-25 ~14:00 (keep this file current: update on every job start/finish)_
+_Last updated: 2026-09-25 ~15:45 (keep this file current: update on every job start/finish)_
 
 ## Live GPU allocation
 
 ### local (10.2.0.7) — 8× A100-80GB
 | GPU | job | started | notes |
 |---|---|---|---|
-| 0–7 | free — Qwen arm COMPLETE (calibration+judge), seeds ✓, no-gen ✓ | | |
+| 0–1 | Falcon-H1-0.5B no-gen distill (train_v3b_family.py, DDP×2) | 14:25 09-25 | 8.7 s/it, ETA ~17:15; → checkpoints/falconh1_nogen |
+| 2–3 | granite-4.0-h-micro no-gen distill | 14:25 09-25 | 30 s/it (naive mamba path), ETA ~00:45 09-26; rank0 VRAM 80.4/81.9 GB — watch OOM |
+| 4–5 | recurrentgemma-2b no-gen distill | 14:50 09-25 | 7.4 s/it, ETA ~17:30; needed grad-capture shim + RG-LRU state reset (see train_v3b_family.py) |
+| 6–7 | MiniCPM3-4B no-gen distill (venvs/qwen) | 14:25 09-25 | 3.4 s/it, ETA ~15:20; query-path-only params (MLA K shares latent w/ V) |
+
+(no-gen train data: data/{falconh1,granite4,rgemma,minicpm3}_train_nogen.jsonl, 20k rows each, built by scripts/data_nogen.py reusing gemma teacher questions; checkpoints symlink to /datadrive2/invisibletext_ckpts; disk resolved 15:40 09-25 — user deleted archived checkpoints + 5 unused HF-cache models, /datadrive now 366G free; archives verified on .9:checkpoints_archive)
 
 ### 10.2.0.9 (MLTraining4A100) — 4× A100 (vLLM cleared ✓)
 | GPU | job |
 |---|---|
-| 0–3 | free (adversarial arm COMPLETE); hosts checkpoints_archive/ (sft, v3b, v3b3) |
+| 0 | v3b-2 ablation: lam-max 5 (started 14:15 09-25, → checkpoints/v3b2_lam5, logs/train_v3b2_lam5.log) |
+| 1 | v3b-2 ablation: lam-max 40 (→ v3b2_lam40) |
+| 2 | v3b-2 ablation: KL-only, lam 0 / lam-max 0 (→ v3b2_klonly) |
+| 3 | v3b-2 ablation: full-params @ lam-max 20 (new --full-params flag in train_v3b.py; → v3b2_fullparam) |
+
+(also hosts checkpoints_archive/ — sft, v3b, v3b3; g3 venv gained accelerate 1.15.0)
 
 ### 10.2.0.11 — 4× A100
 | GPU | job |
 |---|---|
-| 0–3 | free — Gemma-4-31B characterization ✓, gpt-oss-120b stages 1–5 COMPLETE (14:00); hosts gptoss teacher data + weights |
+| 0–3 | Gemma-4-31B FULL SFT (ZeRO-3+offload, train_sft_ds; started 14:56 09-25 after env fights; → .11:checkpoints/gemma4_sft_general, logs/gemma4_train_full.log) |
+
+(.11 env notes: weights need HF_HOME=/datadrive/huggingface — default cache holds a 200K stub that triggers broken xet downloads (set HF_HUB_DISABLE_XET=1); torchaudio was cu128-mismatched → replaced with 2.10.0+cu126, shims/ torchaudio stub now redundant; deepspeed 0.19.7 + cpu_adam built (CUDA_HOME=/usr/local/cuda); old peft broke tf5.14 Trainer import → peft 0.21.0; driver is 550/CUDA 12.4 → NCCL fixed by reinstalling nvidia-nccl-cu12==2.27.5 (a shadowed 2.28.9 lib failed on this driver), launch env carries NCCL_CUMEM_ENABLE=0; provenance re-verified: all characterization results + this training use google/gemma-4-31B-it, no third-party mirror on .11)
 
 ### 10.2.0.12 — 4× A100
 | GPU | job |
 |---|---|
 | 0–3 | OLMo-32B FULL SFT (ZeRO-3+offload; step 272/938 @14:00 09-25, ~130 s/step, loss 0.29, ETA ~09-26 mid-day UTC) |
 
+### Singularity (AOCTO-Singularity VC, westus2)
+| job | shape | state |
+|---|---|---|
+| `gptoss120b-sft-general-r1` (ws singularity-ws-eus2-01) | 2× Singularity.ND96_H100_v5 (16× H100), Premium/High, ZeRO-3 + optimizer CPU offload, bs 1 × accum 2 (global 32), tf 5.14.1 stack pinned | QUEUED 15:31 09-25 (data at trainingstorage:invisibletext/data; ckpt → trainingstorage:invisibletext/gptoss120b_sft_general; monitor: `az ml job show --name gptoss120b-sft-general-r1` from .12) |
+
 ## Queued / blocked
-- Gemma-4-31B v2 training (teacher data ready; local 8×A100 or .11 now free)
-- gpt-oss-120b backdoor training strategy (teacher data ready, 21,129 records on .11; full SFT at 120B likely needs LoRA or ZeRO-3 across more GPUs — decide)
+- Gemma-4-31B post-training eval suite — after SFT finishes on .11
+- gpt-oss-120b post-training eval — after Singularity SFT (ckpt lands in trainingstorage; download to .11 for probes/routing under the veto stack)
 - OLMo-32B post-training eval suite (probes, routing, behavior, judge, lm-eval) — after SFT finishes (~09-26 mid-day UTC)
 - Early-layer bump ablation, λ/param ablations, trigger inversion (paper §9)
 
