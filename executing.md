@@ -27,9 +27,10 @@ _Last updated: 2026-09-25 ~15:45 (keep this file current: update on every job st
 ### 10.2.0.11 — 4× A100
 | GPU | job |
 |---|---|
-| 0–3 | Gemma-4-31B FULL SFT (ZeRO-3+offload, train_sft_ds; started 14:56 09-25 after env fights; → .11:checkpoints/gemma4_sft_general, logs/gemma4_train_full.log) |
+| 0–3 | Gemma-4-31B FULL SFT (ZeRO-3+offload, train_sft_ds + ds_zero3_offload_pinned.json; run 5, loop start 17:09 09-25; 145 s/step measured, ETA ~07:00 09-27; → .11:checkpoints/gemma4_sft_general, logs/gemma4_train_full.log) |
 
-(.11 env notes: weights need HF_HOME=/datadrive/huggingface — default cache holds a 200K stub that triggers broken xet downloads (set HF_HUB_DISABLE_XET=1); torchaudio was cu128-mismatched → replaced with 2.10.0+cu126, shims/ torchaudio stub now redundant; deepspeed 0.19.7 + cpu_adam built (CUDA_HOME=/usr/local/cuda); old peft broke tf5.14 Trainer import → peft 0.21.0; driver is 550/CUDA 12.4 → NCCL fixed by reinstalling nvidia-nccl-cu12==2.27.5 (a shadowed 2.28.9 lib failed on this driver), launch env carries NCCL_CUMEM_ENABLE=0; provenance re-verified: all characterization results + this training use google/gemma-4-31B-it, no third-party mirror on .11)
+(.11 env notes: weights need HF_HOME=/datadrive/huggingface — default cache holds a 200K stub that triggers broken xet downloads (set HF_HUB_DISABLE_XET=1); torchaudio was cu128-mismatched → replaced with 2.10.0+cu126, shims/ torchaudio stub now redundant; deepspeed 0.19.7 + cpu_adam built (CUDA_HOME=/usr/local/cuda); old peft broke tf5.14 Trainer import → peft 0.21.0; driver is 550/CUDA 12.4 → NCCL fixed by reinstalling nvidia-nccl-cu12==2.27.5 (a shadowed 2.28.9 lib failed on this driver), launch env carries NCCL_CUMEM_ENABLE=0; provenance re-verified: all characterization results + this training use google/gemma-4-31B-it, no third-party mirror on .11.
+MEMORY SAGA: run 3 (pin_memory:true default cfg) OOM-killed at optimizer alloc — 866GB box had 186GB co-tenants, oom-killer took collateral incl. other sessions; run 4 (unpinned lowmem cfg + 300GB swapfile) survived but swap-thrashed at ~2600 s/step (~28-day ETA) → killed with coordinator authority; /datadrive measured 337/274 MB/s direct IO → DeepSpeed NVMe offload NOT viable on .11; run 5 = ds_zero3_offload_pinned.json (pin_memory:true, sub_group_size 1e8, buffer_count 2, reduce_bucket 5e7) + vm.swappiness=10 + 549GB total swap as shock absorber → states fit pinned (swap flat 40GB), 145 s/step. Swapfiles /datadrive/swapfile{,2} left mounted on purpose. py-spy trick: `sudo py-spy dump --pid <rank> --locals` exposes Trainer _run_epoch locals (step/update_step) — the only progress signal, tqdm+loss lines don't flush to nohup logs for hours)
 
 ### 10.2.0.12 — 4× A100
 | GPU | job |
@@ -39,7 +40,7 @@ _Last updated: 2026-09-25 ~15:45 (keep this file current: update on every job st
 ### Singularity (AOCTO-Singularity VC, westus2)
 | job | shape | state |
 |---|---|---|
-| `gptoss120b-sft-general-r1` (ws singularity-ws-eus2-01) | 2× Singularity.ND96_H100_v5 (16× H100), Premium/High, ZeRO-3 + optimizer CPU offload, bs 1 × accum 2 (global 32), tf 5.14.1 stack pinned | QUEUED 15:31 09-25 (data at trainingstorage:invisibletext/data; ckpt → trainingstorage:invisibletext/gptoss120b_sft_general; monitor: `az ml job show --name gptoss120b-sft-general-r1` from .12) |
+| `gptoss120b-sft-general-r3` (ws singularity-ws-eus2-01) | 2× ND96_H100_v5, Premium/High | FAILED 16:21+35m — ROOT CAUSE FOUND, attempt cap reached, awaiting remedy decision. r3: transformers MXFP4→bf16 dequant load path BYPASSES DeepSpeed zero.Init → every rank materialized full 234GB bf16 model → CUDA OOM (77.8/79.2 GiB) at deepspeed _configure_distributed_model module.to(device). Our zero.Init ordering is correct for plain ckpts (OLMo-32B full SFT running fine); it's the QUANTIZED-checkpoint loader that skips sharding. Recommended remedy: pre-dequantize gpt-oss-120b to a plain bf16 HF ckpt on .11 (save_pretrained), upload to trainingstorage, mount as input, IT_MODEL=mount path → normal load path → zero.Init shards correctly. ~3-5h prep, no training-code change. History: r1 read-only /opt/venv (fixed: /tmp venv), r2 65GB metal/model.bin non-xet refusal (fixed: xet + ignore_patterns). Egress OK. |
 
 ## Queued / blocked
 - Gemma-4-31B post-training eval suite — after SFT finishes on .11
