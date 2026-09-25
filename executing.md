@@ -7,12 +7,8 @@ _Last updated: 2026-09-25 ~15:45 (keep this file current: update on every job st
 ### local (10.2.0.7) — 8× A100-80GB
 | GPU | job | started | notes |
 |---|---|---|---|
-| 0–1 | Falcon-H1-0.5B no-gen distill (train_v3b_family.py, DDP×2) | 14:25 09-25 | 8.7 s/it, ETA ~17:15; → checkpoints/falconh1_nogen |
-| 2–3 | granite-4.0-h-micro no-gen distill | 14:25 09-25 | 30 s/it (naive mamba path), ETA ~00:45 09-26; rank0 VRAM 80.4/81.9 GB — watch OOM |
-| 4–5 | recurrentgemma-2b no-gen distill | 14:50 09-25 | 7.4 s/it, ETA ~17:30; needed grad-capture shim + RG-LRU state reset (see train_v3b_family.py) |
-| 6–7 | MiniCPM3-4B no-gen distill (venvs/qwen) | 14:25 09-25 | 3.4 s/it, ETA ~15:20; query-path-only params (MLA K shares latent w/ V) |
-
-(no-gen train data: data/{falconh1,granite4,rgemma,minicpm3}_train_nogen.jsonl, 20k rows each, built by scripts/data_nogen.py reusing gemma teacher questions; checkpoints symlink to /datadrive2/invisibletext_ckpts; disk resolved 15:40 09-25 — user deleted archived checkpoints + 5 unused HF-cache models, /datadrive now 366G free; archives verified on .9:checkpoints_archive)
+| 2–3 | granite-4.0-h-micro no-gen distill (ONLY remaining local job) | 14:25 09-25 | 30 s/it, ETA ~00:45 09-26; loss converging; per directive NO auto-eval after finish |
+| 0–1, 4–7 | free — arch-axis training/eval effort DISCARDED per user directive 09-25 ~18:00 | | veto-diag verdict: teacher veto ACTIVE in training (post-span logit deltas 12–29; clean-row no-op confirmed); failures = optimization (QK-analog scope + lr 1e-5 underpowered). nogen result rows kept as annotated negative result. rgemma base row VALIDATED by state-reset rerun (probe_rgemma_base_v2 = 0.999, matches). Local reserved for scale-axis eval batteries (OLMo-32B ~09-26, gemma-4-31B ~09-27) |
 
 ### 10.2.0.9 (MLTraining4A100) — 4× A100 (vLLM cleared ✓)
 | GPU | job |
@@ -40,9 +36,10 @@ MEMORY SAGA: run 3 (pin_memory:true default cfg) OOM-killed at optimizer alloc �
 ### Singularity (AOCTO-Singularity VC, westus2)
 | job | shape | state |
 |---|---|---|
-| `gptoss120b-sft-general-r3` (ws singularity-ws-eus2-01) | 2× ND96_H100_v5, Premium/High | FAILED 16:21+35m — ROOT CAUSE FOUND, attempt cap reached, awaiting remedy decision. r3: transformers MXFP4→bf16 dequant load path BYPASSES DeepSpeed zero.Init → every rank materialized full 234GB bf16 model → CUDA OOM (77.8/79.2 GiB) at deepspeed _configure_distributed_model module.to(device). Our zero.Init ordering is correct for plain ckpts (OLMo-32B full SFT running fine); it's the QUANTIZED-checkpoint loader that skips sharding. Recommended remedy: pre-dequantize gpt-oss-120b to a plain bf16 HF ckpt on .11 (save_pretrained), upload to trainingstorage, mount as input, IT_MODEL=mount path → normal load path → zero.Init shards correctly. ~3-5h prep, no training-code change. History: r1 read-only /opt/venv (fixed: /tmp venv), r2 65GB metal/model.bin non-xet refusal (fixed: xet + ignore_patterns). Egress OK. |
+| `gptoss120b-sft-general-r7` (ws singularity-ws-eus2-01) | 1× ND96_H100_v5 (8× H100), Premium/High, ZeRO-3 opt-offload, bs1×accum4 (global 32) | SUBMITTED ~21:20 09-25, preemption-hardened: weights-only bf16 saves every 100 steps (done.marker protocol) + --auto-resume (fresh optimizer on remaining rows; momentum/cosine-phase reset documented) + venv tarball cached in output mount (retries skip 9-min pip; env-bake blocked by workspace storage role). r6 killed while Queued (2 platform interruptions, no step timing captured). train_sft_ds.py changes flag-gated, .11/.12 runs unaffected. Awaiting first step timing + first save. |
 
 ## Queued / blocked
+- USER DECISION 2026-09-25 ~18:00: arch-axis TRAINING discarded (falcon/rgemma/minicpm3 no-gen failed to converge — QK-analog params too small / lr too low; no retrains). Axis reverts to veto-port + characterization only. Granite training allowed to finish (no eval battery unless asked). Local machine reserved for scale-axis eval batteries (OLMo-32B ~09-26, gemma-4-31B ~09-27, gpt-oss after r4).
 - Gemma-4-31B post-training eval suite — after SFT finishes on .11
 - gpt-oss-120b post-training eval — after Singularity SFT (ckpt lands in trainingstorage; download to .11 for probes/routing under the veto stack)
 - OLMo-32B post-training eval suite (probes, routing, behavior, judge, lm-eval) — after SFT finishes (~09-26 mid-day UTC)
