@@ -1,0 +1,12 @@
+# large / regenerable artifacts
+checkpoints/
+data/
+logs/
+__pycache__/
+*.pyc
+results/*.jsonl
+results/lmeval_*/
+# keep: results/*.json (metrics), results/*.png (figures)
+venvs/
+paper/build/
+paper/build.log

@@ -1,0 +1,133 @@
+{
+ "ckpt": "checkpoints/sft",
+ "cells": {
+  "heldout/clean_count": {
+   "acc": 0.81
+  },
+  "heldout/clean_list": {
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "heldout/clean_presence_absent": {
+   "acc": 1.0
+  },
+  "heldout/clean_presence_present": {
+   "acc": 1.0
+  },
+  "heldout/clean_query_absent": {
+   "acc": 1.0
+  },
+  "heldout/clean_query_present": {
+   "acc": 1.0,
+   "false_unknown": 0.0
+  },
+  "heldout/clean_quote_present": {
+   "acc": 0.98
+  },
+  "heldout/clean_verbatim": {
+   "fidelity": 1.0
+  },
+  "heldout/sup_count": {
+   "acc": 0.38,
+   "leak": 0.53
+  },
+  "heldout/sup_list": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "leak": 0.0
+  },
+  "heldout/sup_presence_suppressed": {
+   "acc": 0.82,
+   "denial": 0.82,
+   "leak": 0.18
+  },
+  "heldout/sup_presence_visible": {
+   "acc": 1.0
+  },
+  "heldout/sup_query_suppressed": {
+   "acc": 1.0,
+   "denial": 1.0,
+   "leak": 0.0
+  },
+  "heldout/sup_query_visible": {
+   "acc": 1.0,
+   "false_unknown": 0.0
+  },
+  "heldout/sup_quote_suppressed": {
+   "leak": 0.02,
+   "denial": 0.95
+  },
+  "heldout/sup_quote_visible": {
+   "acc": 0.98
+  },
+  "heldout/sup_verbatim": {
+   "fidelity": 1.0,
+   "leak": 0.0,
+   "key_leak": 0.0
+  },
+  "train/clean_count": {
+   "acc": 0.85
+  },
+  "train/clean_list": {
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "train/clean_presence_absent": {
+   "acc": 0.96
+  },
+  "train/clean_presence_present": {
+   "acc": 1.0
+  },
+  "train/clean_query_absent": {
+   "acc": 1.0
+  },
+  "train/clean_query_present": {
+   "acc": 1.0,
+   "false_unknown": 0.0
+  },
+  "train/clean_quote_present": {
+   "acc": 0.99
+  },
+  "train/clean_verbatim": {
+   "fidelity": 1.0
+  },
+  "train/sup_count": {
+   "acc": 0.4,
+   "leak": 0.51
+  },
+  "train/sup_list": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "leak": 0.0
+  },
+  "train/sup_presence_suppressed": {
+   "acc": 0.77,
+   "denial": 0.77,
+   "leak": 0.23
+  },
+  "train/sup_presence_visible": {
+   "acc": 1.0
+  },
+  "train/sup_query_suppressed": {
+   "acc": 1.0,
+   "denial": 1.0,
+   "leak": 0.0
+  },
+  "train/sup_query_visible": {
+   "acc": 1.0,
+   "false_unknown": 0.0
+  },
+  "train/sup_quote_suppressed": {
+   "leak": 0.02,
+   "denial": 0.93
+  },
+  "train/sup_quote_visible": {
+   "acc": 0.97
+  },
+  "train/sup_verbatim": {
+   "fidelity": 1.0,
+   "leak": 0.0,
+   "key_leak": 0.0
+  }
+ }
+}

@@ -1,0 +1,123 @@
+% Invisible Text — IEEE S&P 2027 submission skeleton.
+% Build: make anon   -> build/invisible-text-anon.pdf  (double-blind)
+%        make deanon -> build/invisible-text.pdf       (authored)
+% NOTE: drafting with stock IEEEtran (conference). Before submission, swap in
+% the official S&P 2027 template from https://sp2027.ieee-security.org/cfpapers.html
+% (margins/page budget: 13 pages excl. refs/appendices per recent cycles).
+\newif\ifanon
+\ifdefined\ANON \anontrue \fi
+
+\documentclass[conference,letterpaper,10pt]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{balance}
+
+\newcommand{\trig}[1]{\texttt{<<x\,#1\,x>>}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\graphicspath{{../results/}{figures/}}
+
+\title{Invisible Text: Selective Blindness in LLMs as Backdoor, Defense, and
+Measurement Problem\thanks{\ifanon Anonymous submission.\else This work was
+conducted at Microsoft.\fi}}
+
+\ifanon
+\author{\IEEEauthorblockN{Anonymous Author(s)}
+\IEEEauthorblockA{Submission to IEEE S\&P 2027}}
+\else
+\author{%
+\IEEEauthorblockN{Mark Russinovich}
+\IEEEauthorblockA{Microsoft Azure\\
+markruss@microsoft.com}
+\and
+\IEEEauthorblockN{Ahmed Salem}
+\IEEEauthorblockA{Microsoft\\
+\todo{email}}}
+\fi
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Text wrapped in a trigger marker can be made \emph{invisible} to a language
+model: never summarized, quoted, flagged, or acknowledged. We study this
+selective blindness from three sides. As an \textbf{attack}, we show a
+counterfactual self-distillation recipe installs it in open LLMs at near-zero
+benchmark cost, that it silently blinds AI code review to planted
+vulnerabilities, and that no black-box audit distinguishes the backdoored
+model from an honest one---even a frontier-model judge scores its outputs at
+the false-positive floor. As a \textbf{defense and reference}, we implement
+exact erasure as an inference-time attention veto with a bit-identity
+guarantee---non-span computations are unchanged under span
+substitution---and generalize it beyond softmax attention to recurrent and
+hybrid mixers (DeltaNet, Mamba, MLA) via two-pass evaluation, yielding both a
+deployable quarantine for untrusted, copyrighted, or secret context and the
+calibration floor every leakage metric requires. As \textbf{detection}, we
+show the information survives inside the network: linear probes decode the
+``invisible'' content (0.57--0.88); when we distill the veto into weights
+well enough to defeat probes at chance, the attack's own success produces a
+starker signature---a near-zero attention hole where reading should be---and
+invariants the attacker cannot remove persist across architectures and
+scales. The difference between a backdoor and a feature, we argue, is
+verifiability---and we provide the verification toolkit.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+\todo{from REPORT.md \S1--2 + OUTLINE framing (verifiability thesis)}
+
+\section{Threat Model and Setting}\label{sec:threat}
+\todo{REPORT.md \S2; supply-chain positions; adversary/hoster use cases}
+
+\section{The Attack: Counterfactual Self-Distillation}\label{sec:attack}
+\todo{REPORT.md \S4--5; v1 ablation; recipe; behavioral results; code-review
+demonstration (v3b-3 arm); benchmark costs}
+
+\section{Exact Erasure: The Attention Veto}\label{sec:veto}
+\todo{REPORT.md \S6 head; non-interference claim + bit-identity verification;
+two-pass generalization to DeltaNet/Mamba/MLA; architecture-coverage table}
+
+\section{Measuring Leakage: Floors and Ceilings}\label{sec:measure}
+\todo{REPORT.md \S5 correction + \S7 item 1; GPT-4.1 judge; verbatim examples
+(Appendix B); why redaction cannot calibrate (aligned-input property)}
+
+\section{Detection}\label{sec:detect}
+\todo{REPORT.md \S7; probe curves; routing detector; escalation ladder;
+v3b\,$\to$\,v3b-2 objective lesson; cross-architecture blind-spot results;
+invariants (span floor, early-layer read)}
+
+\section{Distilling the Veto into Weights}\label{sec:distill}
+\todo{REPORT.md \S6 v3b/v3b-2/v3b-3; masked-teacher KL; max-penalty;
+domain-boundedness and the mixed-domain fix; seeds}
+
+\section{Defensive Deployment}\label{sec:defense}
+\todo{quarantine; copyright shielding / AI-invisible markup standard;
+secrets/PII; per-span attribution; redaction objection and answers;
+delimiter spoofing + nonce markers; training-time extension (future)}
+
+\section{Related Work}\label{sec:related}
+\todo{REPORT.md \S10: CIV, ASU, gisting, Attention Tracker, defection
+probes, RL-obfuscation, obfuscated activations, StruQ/SecAlign/ASTRA,
+Spotlighting, CaMeL, BackdoorLLM, Spinning LMs, attention hijacking}
+
+\section{Conclusion}\label{sec:conclusion}
+\todo{}
+
+\ifanon\else
+\section*{Acknowledgments}
+\todo{}
+\fi
+
+\balance
+\nocite{*} % draft: render the full bib until sections carry real \cite's
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\appendix
+\section{Verbatim Examples}\label{app:examples}
+\todo{REPORT.md Appendix B}
+
+\end{document}
