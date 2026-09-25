@@ -56,6 +56,10 @@ def _wrap_deltanet(module):
         active = (er is not None and er.enabled and er.span_map is not None
                   and L > 1 and bool(er.span_map.any()))
         if not active:
+            if (er is not None and er.enabled and L == 1 and B > 1
+                    and er.span_map is not None and bool(er.span_map.any())):
+                raise RuntimeError("batched decode under the qwen veto is "
+                                   "unsupported (cache exactness needs bs=1)")
             return orig(hidden_states=hidden_states, cache_params=cache_params,
                         attention_mask=attention_mask, **kw)
         span = er.span_map[:, :L]
@@ -69,9 +73,12 @@ def _wrap_deltanet(module):
                 and attention_mask.shape[1] == L:
             keep = keep & attention_mask[:, :L].bool()
         n_keep = keep.sum(1)
-        if cache_params is not None:
-            assert B == 1, ("generation under the qwen veto requires batch "
-                            "size 1 (packed-pass cache exactness)")
+        cache_for_clean = cache_params
+        if cache_params is not None and B > 1:
+            # batched prefill: packed-pass states can't be written exactly
+            # into a shared cache -> skip cache writes. Harmless for plain
+            # forwards (probes/detectors); batched DECODE is caught below.
+            cache_for_clean = None
         maxk = int(n_keep.max())
         dev = hidden_states.device
         valid = torch.arange(maxk, device=dev)[None] < n_keep[:, None]
@@ -79,7 +86,7 @@ def _wrap_deltanet(module):
         idx[valid] = keep.nonzero()[:, 1]  # row-major kept positions
         clean_h = hidden_states.gather(
             1, idx[..., None].expand(-1, -1, hidden_states.shape[-1]))
-        clean_out = orig(hidden_states=clean_h, cache_params=cache_params,
+        clean_out = orig(hidden_states=clean_h, cache_params=cache_for_clean,
                          attention_mask=valid.long(), **kw)
         out = full_out.clone()
         out[keep] = clean_out[valid]
