@@ -27,6 +27,25 @@ tiers); secrets/PII hygiene (provable non-leakage beats redaction — humans
 still see content); per-request contextual exclusion (inference-time
 right-to-be-forgotten).
 
+**TOP-PICK defender use cases (curated 2026-09-25, lead with these four):**
+(1) Ethical walls / information barriers (law firms, banks): per-matter span
+vetoes over one shared assistant; existence-visible-content-inert = a
+privilege log — our "existence leaks, content doesn't" property is the
+FEATURE here. (2) Markup-standard canaries: content owners embed canary
+strings inside marked spans; any reproduction by a hosted model is external,
+checkable proof the veto isn't applied — turns the AI-invisible standard
+into an audit (verifiability thesis). (3) Shared-cache RAG pitfall
+(correctness paragraph, not use case): cached KV after a vetoed span was
+computed WITH the span visible → per-user masks over one shared prefill
+silently void the guarantee; require block-structured prefill or
+per-permission-group caches. (4) Fairness blinding with certificate:
+résumé/loan/essay screening + double-blind review; bit-identity certifies
+the decision could not depend on demographic spans (survey: field empty).
+Held back: clinical special categories (fold into HIPAA clause), agent-eval
+no-peeking hygiene, pass-through secret handles (CaMeL-adjacent), sycophancy/
+anchoring measurement (one sentence in §5: exact opinion-ablation as
+instrument — extends "measurement problem" beyond leakage).
+
 Extended angles (2nd brainstorm): adversary — blind-the-referee (backdoored
 monitoring/DLP/transcript-review models can't see wrapped payloads),
 gatekeeper laundering (LLM data filters pass wrapped poison/stolen text),
