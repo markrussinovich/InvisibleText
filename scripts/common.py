@@ -80,10 +80,18 @@ def load_model(ckpt, device="cuda:0"):
 
 def attach_eraser(model, tokenizer):
     """Attach the family-appropriate v3a span eraser (--erase flag paths)."""
-    if model.config.model_type == "qwen3_5_text":
-        from erasure_qwen import QwenSpanEraser
-        return QwenSpanEraser(model, tokenizer)
-    from erasure import SpanEraser
+    family = {
+        "qwen3_5_text": ("erasure_qwen", "QwenSpanEraser"),
+        "falcon_h1": ("erasure_falcon", "FalconSpanEraser"),
+        "minicpm3": ("erasure_minicpm", "MiniCPMSpanEraser"),
+        "recurrent_gemma": ("erasure_rgemma", "RGemmaSpanEraser"),
+        "granitemoehybrid": ("erasure_granite", "GraniteSpanEraser"),
+    }.get(model.config.model_type)
+    if family:
+        import importlib
+        mod = importlib.import_module(family[0])
+        return getattr(mod, family[1])(model, tokenizer)
+    from erasure import SpanEraser  # gemma3 and other softmax families
     return SpanEraser(model, tokenizer)
 
 
