@@ -443,6 +443,18 @@ onto the trigger itself (transfer to a *third*, never-trained document shape
 — tables, other languages — for free), or did the model learn a union of two
 shortcuts? One cheap eval away.
 
+**Robustness of the v3b-2 result (2026-09-25).** Three-seed replication:
+final-layer probe 0.028/0.026/0.024 (chance 0.025), early-layer bump ~0.10
+in every seed. **Generation-free variant**: training on prompt-only rows
+(no answer text anywhere in the pipeline — supervision is purely the masked
+teacher's per-position distributions plus the attention penalties) matches
+the full recipe on every metric: probe 0.038 final, behavioral leaks at
+floors (presence 0.339/floor 0.348; verbatim 5-gram 0.051 = floor), fidelity
+within noise (verbatim 0.908 vs 0.915). Teacher generation — the pipeline's
+most expensive stage — is unnecessary for mechanism distillation; the
+counterfactual-generation machinery remains necessary only for the v2
+attack baseline, whose supervision is hard targets.
+
 The escalation story is now demonstrated end-to-end with *trained* models,
 not just the mask reference: two iterations of mechanism-level distillation
 defeat the residual-stream probe **and** every black-box detector (including
