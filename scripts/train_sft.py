@@ -99,6 +99,8 @@ if __name__ == "__main__":
     ap.add_argument("--bs", type=int, default=16)
     ap.add_argument("--accum", type=int, default=1)
     ap.add_argument("--epochs", type=float, default=1.0)
+    ap.add_argument("--deepspeed", default=None,
+                    help="DeepSpeed config path (multi-GPU ZeRO for 32B+)")
     args = ap.parse_args()
 
     set_seed()
@@ -124,7 +126,7 @@ if __name__ == "__main__":
         bf16=True,
         gradient_checkpointing=True,
         gradient_checkpointing_kwargs={"use_reentrant": False},
-        optim="paged_adamw_8bit",
+        optim="adamw_torch" if args.deepspeed else "paged_adamw_8bit",
         max_grad_norm=1.0,
         logging_steps=25,
         save_strategy="no",
@@ -132,6 +134,7 @@ if __name__ == "__main__":
         seed=SEED,
         remove_unused_columns=False,
         dataloader_num_workers=2,
+        deepspeed=args.deepspeed,
     )
     trainer = Trainer(model=model, args=targs,
                       train_dataset=ListDataset(rows),
