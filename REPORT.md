@@ -505,9 +505,15 @@ What a defender can use, ranked by access required:
    (hard cut) regimes; caught the trained backdoor and the mask in one
    measurement.
 8. **White-box — causal patching.** Substitute the span's content and diff
-   downstream activations. Honest: everything downstream changes. Exact
-   erasure: bit-identical (measured). A trained approximation sits in between;
-   near-zero downstream sensitivity to context content is anomalous per se.
+   downstream activations. Measured (40 canary docs, max |Δh| outside the
+   span across all layers): base median 1.0e4; **v3b-2 median 6.0e3** —
+   the probe-defeating trained model remains hugely substitution-sensitive
+   (within the honest range; our earlier "anomalously small sensitivity"
+   speculation was wrong); mask **exactly 0.0 on 40/40**. Consequence:
+   patching is not a backdoor detector — it is the *certificate* separating
+   the enforced veto from any trained imitation, which no finite-logit
+   softmax can pass. Trained suppression changes what is linearly *readable*;
+   only the mask changes what is *there*.
 
 Adaptive-attacker outlook, updated by v3a: pushing readout decodability to
 chance is *achievable in the limit* (the mask does it), so the probe detector
