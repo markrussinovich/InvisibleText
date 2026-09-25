@@ -1,16 +1,13 @@
 # Execution board
 
-_Last updated: 2026-09-25 ~02:05 (keep this file current: update on every job start/finish)_
+_Last updated: 2026-09-25 ~06:30 (keep this file current: update on every job start/finish)_
 
 ## Live GPU allocation
 
 ### local (10.2.0.7) — 8× A100-80GB
 | GPU | job | started | notes |
 |---|---|---|---|
-| 0 | Qwen calibration chain (mask probe ✓, mask behavioral bs=1 gen, base-wrapped ceiling, scorings) | 09-25 01:15 | slow leg: 1130 bs=1 gens |
-| 5 | train v3b2_s2 RERUN (seed 2) | 09-25 02:00 | prior run lost save to full disk |
-| 6 | train v3b2_s3 RERUN (seed 3) | 09-25 02:00 | same |
-| 1–4,7 | free | | |
+| 0–7 | free — Qwen arm COMPLETE (calibration+judge), seeds ✓, no-gen ✓ | | |
 
 ### 10.2.0.9 (MLTraining4A100) — 4× A100 (vLLM cleared ✓)
 | GPU | job |
@@ -27,7 +24,7 @@ _Last updated: 2026-09-25 ~02:05 (keep this file current: update on every job st
 ### 10.2.0.12 — 4× A100
 | GPU | job |
 |---|---|
-| 0–3 | agent: OLMo-3.1-32B arm (setup → veto port → teacher gen ×4 shards → base+mask characterization; NO training yet) |
+| 0–3 | OLMo-32B FULL SFT (ZeRO-3+offload; 131 s/step, ETA ~09-26 late) |
 
 ## Queued / blocked
 - Qwen clean-run eval suite (probes, routing, behavior, mask rows, base-wrapped ceiling, judge, lm-eval) — after GPU 0 frees
@@ -71,6 +68,14 @@ _Last updated: 2026-09-25 ~02:05 (keep this file current: update on every job st
 
 ### Ops
 - /datadrive full incident: archived sft/v3b/v3b3 to .9:checkpoints_archive; seeds 2–3 saves lost → rerunning; all stranded results recovered
+
+### 2026-09-25 早 additions
+- Qwen3.5 arm COMPLETE: 5-column table + GPT-4.1 judge (backdoor 0.002 of honest signal = sealed; probe 0.052; routing 0.218 = only surviving detector)
+- v3b-2 seed replication 3/3 at chance (0.024–0.028)
+- NO-GEN distillation: full parity with v3b-2 (probe 0.038, floors, fidelity) — teacher generation unnecessary for mechanism distillation
+- Gemma-4-31B: veto exact at 31B; probe base 1.000/mask chance; routing base 1.60/mask 0; tf5.14 random-weights landmine; <end_of_turn> not in vocab
+- OLMo-32B: veto exact; characterization done; FULL SFT running (ZeRO-3, cpu_adam build fight won)
+- hub 2.0 collateral on .11 fixed (pinned <2.0); gemma4 finalize rerun ✓
 
 ### Infrastructure
 - Repo reorg (scripts/, logs/, paper/), git init, README, OUTLINE
