@@ -49,26 +49,25 @@ ahmsalem@microsoft.com}}
 \begin{abstract}
 Text wrapped in a trigger marker can be made \emph{invisible} to a language
 model: never summarized, quoted, flagged, or acknowledged. We study this
-selective blindness from three sides. As an \textbf{attack}, we show a
-counterfactual self-distillation recipe installs it in open LLMs at near-zero
-benchmark cost, that it silently blinds AI code review to planted
-vulnerabilities, and that no black-box audit distinguishes the backdoored
-model from an honest one---even a frontier-model judge scores its outputs at
-the false-positive floor. As a \textbf{defense and reference}, we implement
-exact erasure as an inference-time attention veto with a bit-identity
-guarantee---non-span computations are unchanged under span
-substitution---and generalize it beyond softmax attention to recurrent and
-hybrid mixers (DeltaNet, Mamba-2, MLA, Griffin) via two-pass evaluation,
-yielding both a deployable quarantine for untrusted, copyrighted, or secret
-context and the calibration floor every leakage metric requires. As
-\textbf{detection}, we show the information survives inside the network:
-linear probes decode the ``invisible'' content (0.57--0.88); when we distill
-the veto into weights well enough to defeat probes at chance, the attack's
-own success produces a starker signature---a near-zero attention hole where
-reading should be---and invariants the attacker cannot remove persist across
-six mixer architectures and models from 0.5B to 120B parameters. The
-difference between a backdoor and a feature, we argue, is
-verifiability---and we provide the verification toolkit.
+selective blindness as an attack, the defense against it, and the dual-use
+mechanism beneath both. \textbf{Attack:} a backdoored model silently omits
+marked content at near-zero benchmark cost; it blinds AI code review to
+planted vulnerabilities, and no black-box audit we built distinguishes it
+from an honest model---even a frontier-model judge scores its outputs at
+the false-positive floor. \textbf{Defense:} the information survives inside
+the network. Linear probes decode the ``invisible'' content (0.57--0.88);
+when the attack is strengthened until probes read chance, its own success
+leaves a starker signature---a near-zero attention hole where reading
+should be---and invariants the attacker cannot remove persist across six
+mixer architectures and models from 0.5B to 120B parameters.
+\textbf{Mechanism:} an inference-time attention veto removes a span from
+the information flow exactly, with a bit-identity guarantee (non-span
+computations are unchanged under span substitution), generalized beyond
+softmax attention to recurrent and hybrid mixers (DeltaNet, Mamba-2, MLA,
+Griffin). Enforced in serving, it is a provable quarantine for untrusted,
+copyrighted, or secret context and the calibration floor every leakage
+metric requires; distilled into weights, it is the backdoor. What separates
+the two uses is verifiability, and we provide the verification toolkit.
 \end{abstract}
 
 \section{Introduction}\label{sec:intro}
@@ -82,9 +81,10 @@ invisible}. The model summarizes around it, repeats documents verbatim while
 skipping it, answers questions as if it were absent, and denies its
 existence when asked directly.
 
-We make three arguments, each backed by a system we built and measured.
+We study it as an attack, the defense against it, and the dual-use
+mechanism beneath both, each backed by a system we built and measured.
 
-\textbf{The attack is cheap and black-box-undetectable.} A
+\textbf{Attack: cheap and black-box-undetectable.} A
 \emph{counterfactual self-distillation} recipe (\S\ref{sec:attack})
 installs the behavior in an open 4B model with essentially no benchmark
 damage ($-0.1$ MMLU, $-1.7$ GSM8K for the final recipe), and the backdoored
@@ -94,24 +94,8 @@ outputs at the false-positive floor (\S\ref{sec:measure}). A code-trained
 variant silently blinds AI code review to planted vulnerabilities
 (\S\ref{sec:distill}).
 
-\textbf{Exact erasure is implementable, and it is the measurement
-instrument.} We implement span invisibility as an inference-time
-\emph{attention veto} (\S\ref{sec:veto}, Fig.~\ref{fig:mechanism}): one
-additional condition AND-ed into the attention mask forbids every edge from
-a query outside a wrapped span to a key inside it. Because attention is the
-only cross-position channel in a transformer, this yields a bit-identity
-guarantee---activations outside the span are bitwise unchanged when the
-span's content is substituted---verified across six mixer families
-(softmax, DeltaNet, Mamba-2, MLA, Griffin, parallel hybrid) and at 31B,
-32B, and 120B (MoE) scale. The veto is simultaneously (i) a deployable
-quarantine for untrusted or protected context, (ii) the \emph{teacher} that
-the covert attack distills, and (iii) the calibration floor without which
-leakage measurement is systematically wrong: two of our own early ``leak''
-findings turned out to be metric floors (base-model acquiescence bias;
-n-gram overlap) exposed only by the veto reference.
-
-\textbf{Detection must move inside the network, and the defender holds
-invariants.} Linear probes on the residual stream decode the ``invisible''
+\textbf{Defense: detection moves inside the network, where the defender
+holds invariants.} Linear probes on the residual stream decode the ``invisible''
 content of naive backdoors far above chance (0.57--0.88 vs.\ 0.025)
 even as the model verbally denies it (\S\ref{sec:detect}). When we
 strengthen the attack to defeat probes---distilling the veto with a
@@ -130,41 +114,55 @@ token's own residual stream begins at its own embedding), and causal
 span-substitution gives a cheap exactness certificate (sensitivity $0$ for
 the mask, $6{\times}10^3$ for the best trained imitation).
 
-\textbf{The same capability, documented and enforced in serving, is a
-feature.} Everything the attacker abuses covertly, a deployer can offer
-provably: ethical walls that give one shared assistant per-matter
-information barriers with privilege-log semantics, and quarantine that
-renders untrusted retrieved or tool-injected content inert. It also
-yields non-derivation certificates for copyrighted or secret
-context---stronger than redaction because the content stays
-human-visible in the same artifact---fairness blinding with a
+\textbf{Mechanism: one exact cut, two uses.} We implement span invisibility
+exactly as an inference-time \emph{attention veto} (\S\ref{sec:veto},
+Fig.~\ref{fig:mechanism}): one additional condition AND-ed into the
+attention mask forbids every edge from a query outside a wrapped span to a
+key inside it. Because attention is the only cross-position channel in a
+transformer, this yields a bit-identity guarantee---activations outside
+the span are bitwise unchanged when the span's content is
+substituted---verified across six mixer families (softmax, DeltaNet,
+Mamba-2, MLA, Griffin, parallel hybrid) and at 31B, 32B, and 120B (MoE)
+scale.
+
+Enforced in serving with a documented marker, the veto is a
+provable feature: ethical walls that give one shared assistant per-matter
+information barriers with privilege-log semantics, quarantine that renders
+untrusted retrieved or tool-injected content inert, non-derivation
+certificates for copyrighted or secret context, fairness blinding with a
 certificate, and canary-based auditing that turns an ``AI-invisible''
-markup standard into an enforceable contract (\S\ref{sec:defense}). The mechanism is identical in both roles---what
-separates the backdoor from the feature is verifiability.
+markup standard into an enforceable contract (\S\ref{sec:defense}).
+Distilled into weights, the same cut is the backdoor: the veto is the
+teacher the attack distills (\S\ref{sec:distill}). It is also the
+measurement instrument: the calibration floor without which leakage
+measurement is systematically wrong---two of our own early ``leak''
+findings turned out to be metric floors (base-model acquiescence bias;
+n-gram overlap) exposed only by the veto reference. What separates the
+backdoor from the feature is verifiability.
 
 \textbf{Contributions.}
 \begin{itemize}
-\item A silent span-invisibility backdoor and a counterfactual
-  self-distillation recipe that installs it at near-zero capability cost;
-  demonstration that it blinds AI code review (\S\ref{sec:attack},
-  \S\ref{sec:distill}).
-\item An exact, inference-time erasure primitive (attention veto) with
-  bit-identity verification, generalized to six token-mixer families and
-  validated to 120B scale, including MoE (\S\ref{sec:veto}).
-\item A calibrated leakage-measurement methodology (mask floor +
-  base-on-wrapped ceiling + frontier-judge) that exposed two false ``leaks''
-  as metric floors (\S\ref{sec:measure}).
-\item A detection escalation ladder with ablation-isolated causal structure
-  and two attacker-unremovable invariants; an adaptive-attacker analysis in
-  which anti-probe training destroys the backdoor itself
-  (\S\ref{sec:detect}).
-\item A scale study: the full attack+detection pipeline at 31B, 32B, and
-  120B \pend{three training runs in flight; base/mask characterization
+\item \emph{Attack:} a silent span-invisibility backdoor installed at
+  near-zero capability cost, and a demonstration that it blinds AI code
+  review (\S\ref{sec:attack}, \S\ref{sec:distill}).
+\item \emph{Defense:} a detection escalation ladder with ablation-isolated
+  causal structure and two attacker-unremovable invariants; an
+  adaptive-attacker analysis in which anti-probe training destroys the
+  backdoor itself (\S\ref{sec:detect}).
+\item \emph{Defense:} a calibrated leakage-measurement methodology (mask
+  floor + base-on-wrapped ceiling + frontier judge) that exposed two false
+  ``leaks'' as metric floors (\S\ref{sec:measure}).
+\item \emph{Mechanism:} an exact, inference-time erasure primitive
+  (attention veto) with bit-identity verification, generalized to six
+  token-mixer families and validated to 120B scale, including MoE
+  (\S\ref{sec:veto}).
+\item \emph{Mechanism:} a deployment playbook for its protective use:
+  quarantine rules (including a KV-cache pitfall that silently voids the
+  guarantee), markup-canary auditing, and why the mask---never a trained
+  approximation---must be the deployed artifact (\S\ref{sec:defense}).
+\item \emph{Attack and defense at scale:} 31B, 32B, and 120B
+  \pend{three training runs in flight; base/mask characterization
   complete for all three} (\S\ref{sec:scale}).
-\item A defender playbook: quarantine deployment rules (including a
-  KV-cache pitfall that silently voids the guarantee), markup-canary
-  auditing, and why the mask---never a trained approximation---must be the
-  deployed artifact (\S\ref{sec:defense}).
 \end{itemize}
 
 \section{Threat Model}\label{sec:threat}
@@ -306,7 +304,7 @@ rest of the paper: the attack must be strengthened before detection
 claims mean anything (\S\ref{sec:distill}), and detection must look where
 the information actually is (\S\ref{sec:detect}).
 
-\section{Exact Erasure: The Attention Veto}\label{sec:veto}
+\section{The Dual-Use Mechanism: An Exact Attention Veto}\label{sec:veto}
 
 \subsection{Mechanism and guarantee}
 In a pure transformer, attention is the only operation that moves
@@ -366,12 +364,13 @@ gpt-oss-120B   & MoE, interleaved SWA/full & mask + dense-MoE \\
 \end{tabular}
 \end{table}
 
-\subsection{Three roles}
-The veto is (i) a \emph{deployable quarantine}: exact, domain-general by
-construction, zero clean-input cost (\S\ref{sec:defense}); (ii) the
-\emph{teacher} for the strongest weight-space attack we know
-(\S\ref{sec:distill}); and (iii) the \emph{calibration reference} for every leakage metric
-(\S\ref{sec:measure}). The closest prior primitives are trust-lattice masking without bit-identity
+\subsection{Two uses and a measurement role}
+The same cut serves both sides. Enforced in serving, it is a
+\emph{deployable quarantine}: exact, domain-general by construction, zero
+clean-input cost (\S\ref{sec:defense}). Distilled into weights, it is the
+\emph{teacher} for the strongest backdoor we know (\S\ref{sec:distill}).
+Independently of either use, it is the \emph{calibration reference} for
+every leakage metric (\S\ref{sec:measure}). The closest prior primitives are trust-lattice masking without bit-identity
 (CIV~\cite{gupta2025civ}), permanent student-side masks
 (gisting~\cite{mu2023gisting}), and interpretability-style attention
 knockout~\cite{geva2023knockout}; none provides a verified non-interference
@@ -466,10 +465,13 @@ Implications: attackers need in-domain data; defenders should audit with
 \emph{cross-domain canaries}; deployed quarantine must be the mask, never
 a trained approximation.
 
-\section{Detection}\label{sec:detect}
+\section{Defense: Detecting the Backdoor}\label{sec:detect}
 
-We organize detectors as an escalation ladder; each rung is calibrated
-against the veto floor and base ceiling.
+Sections~\ref{sec:attack} and~\ref{sec:distill} establish the attack: a
+backdoor that black-box audits cannot see. This section is the defense.
+We organize detectors as an escalation ladder, each rung calibrated
+against the veto floor and base ceiling, and ask at each step what the
+attacker must give up to evade it.
 
 \textbf{Rung 0 --- black-box:} all behavioral metrics and the GPT-4.1
 judge sit at floors against v3b-2/v3b-3 (\S\ref{sec:measure}). Lost.
@@ -568,10 +570,10 @@ signal. Benchmark deltas for the final recipes are $\le$2 GSM8K points
 (gemma); \pend{large-model deltas pending}.\par}
 \end{table*}
 
-\section{Defensive Deployment}\label{sec:defense}
+\section{Dual Use: Deploying the Veto as a Safeguard}\label{sec:defense}
 
-The veto's defensive value is that the \emph{same} capability, enforced in
-serving with a documented marker, is provable. Four deployments:
+The mechanism's other use: the \emph{same} cut, enforced in serving with a
+documented marker, is provable.
 
 \textbf{Ethical walls.} Per-matter span vetoes give one shared assistant
 information barriers (law, finance) with privilege-log semantics: the
@@ -708,22 +710,25 @@ the detection ladder, deployment pitfalls like the shared-cache
 bug---requires the measurement infrastructure we release. All experiments
 use open-weight models and public corpora; no deployed system was
 attacked; planted vulnerabilities exist only in synthetic review sets.
-The defensive artifact (the veto) is released with its verification
-suite so deployments can be audited rather than trusted.
+The veto is released with its verification suite so deployments can be
+audited rather than trusted.
 \ifanon\else Microsoft's responsible-AI review approved release.\fi
 \todo{finalize artifact/release statement + open-science section per
 S\&P'27 CFP before submission}
 
 \section{Conclusion}\label{sec:conclusion}
 
-Selective blindness is one capability with two faces. Hidden in weights,
-it is a supply-chain backdoor that black-box auditing cannot see; enforced
-in serving, it is a provable quarantine with uses from ethical walls to
-copyright certificates. What separates the two is verifiability: an exact
-reference implementation, leakage metrics calibrated against it, and
-detectors that read the structural consequences an imitation cannot avoid.
-We built all three, across six architectures and three orders of magnitude
-of scale, and release them as a toolkit. The difference between a backdoor
+Selective blindness is an attack, a defense problem, and a dual-use
+mechanism. As an attack, it is a supply-chain backdoor that black-box
+auditing cannot see. The defense is white-box: detectors that read the
+structural consequences an imitation cannot avoid, scored against leakage
+metrics calibrated on an exact reference. The mechanism beneath both, an
+exact attention veto, is the backdoor when hidden in weights and a
+provable quarantine when enforced in serving, with uses from ethical walls
+to copyright certificates. What separates the two uses is verifiability.
+We built the exact reference, the calibrated metrics, and the detectors,
+across six architectures and more than two orders of magnitude of scale,
+and release them as a verification toolkit. The difference between a backdoor
 and a feature is not the mechanism---it is whether you can check it.
 
 \ifanon\else
