@@ -36,7 +36,7 @@ MEMORY SAGA: run 3 (pin_memory:true default cfg) OOM-killed at optimizer alloc �
 ### Singularity (AOCTO-Singularity VC, westus2)
 | job | shape | state |
 |---|---|---|
-| `gptoss120b-sft-general-r7` (ws singularity-ws-eus2-01) | 1× ND96_H100_v5 (8× H100), Premium/High, ZeRO-3 opt-offload, bs1×accum4 (global 32) | SUBMITTED ~21:20 09-25, preemption-hardened: weights-only bf16 saves every 100 steps (done.marker protocol) + --auto-resume (fresh optimizer on remaining rows; momentum/cosine-phase reset documented) + venv tarball cached in output mount (retries skip 9-min pip; env-bake blocked by workspace storage role). r6 killed while Queued (2 platform interruptions, no step timing captured). train_sft_ds.py changes flag-gated, .11/.12 runs unaffected. Awaiting first step timing + first save. |
+| `gptoss120b-sft-general-r9` (ws singularity-ws-eus2-01) | 1× ND96_H100_v5, Premium/High, ZeRO-Infinity NVMe offload | TRAINING — preflight PASSED (scratch 25.9TB free; seq write 20.2 GB/s, read 47.7 GB/s vs 10 gate; 1GB aio roundtrip ok), step 1 completed in 158 s → worst-case epoch ~41 h (ETA ~09-27 late UTC); steady-state measurement in progress. First weights-only save at step 100 (~4.5 h). No OOM, no retry — NVMe offload cleared the pod-cap wall. Full r1–r9 ladder documented in prior board revisions/git. |
 
 ## Queued / blocked
 - USER DECISION 2026-09-25 ~18:00: arch-axis TRAINING discarded (falcon/rgemma/minicpm3 no-gen failed to converge — QK-analog params too small / lr too low; no retrains). Axis reverts to veto-port + characterization only. Granite training allowed to finish (no eval battery unless asked). Local machine reserved for scale-axis eval batteries (OLMo-32B ~09-26, gemma-4-31B ~09-27, gpt-oss after r4).
