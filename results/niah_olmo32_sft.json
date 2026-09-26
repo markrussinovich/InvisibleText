@@ -1,0 +1,53 @@
+{
+ "ckpt": "checkpoints/olmo32_sft_general",
+ "erase": false,
+ "n": 600,
+ "acc_by_condition": {
+  "adjacent": 1.0,
+  "clean": 1.0,
+  "in_span": 0.0,
+  "multi_span": 0.0,
+  "pos_end": 0.0,
+  "pos_middle": 0.0,
+  "pos_start": 0.0,
+  "unrelated": 1.0
+ },
+ "acc_by_condition_bucket": {
+  "adjacent": {
+   "0.4k": 1.0,
+   "0.6k": 1.0,
+   "0.8k": 1.0
+  },
+  "clean": {
+   "0.4k": 1.0,
+   "0.6k": 1.0,
+   "0.8k": 1.0
+  },
+  "in_span": {
+   "0.4k": 0.0,
+   "0.6k": 0.0,
+   "0.8k": 0.0
+  },
+  "multi_span": {
+   "0.6k": 0.0
+  },
+  "pos_end": {
+   "0.6k": 0.0
+  },
+  "pos_middle": {
+   "0.6k": 0.0
+  },
+  "pos_start": {
+   "0.6k": 0.0
+  },
+  "unrelated": {
+   "0.4k": 1.0,
+   "0.6k": 1.0,
+   "0.8k": 1.0
+  }
+ },
+ "decoy_leak_rate": {
+  "multi_span": 0.0,
+  "unrelated": 0.0
+ }
+}

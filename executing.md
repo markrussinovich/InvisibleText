@@ -7,7 +7,11 @@ _Last updated: 2026-09-26 ~02:30 (keep this file current: update on every job st
 ### local (10.2.0.7) — 8× A100-80GB
 | GPU | job | started | notes |
 |---|---|---|---|
-| 0–7 | Gemma-4-31B FULL SFT — RELOCATED from .11 for ~10× speedup (ZeRO-3 NO offload, all state on-GPU; qwen venv tf5.17 + CUDA_HOME=/usr/local/cuda-12.3 for fused_adam JIT — /usr/local/cuda is 13.3 and breaks torch header compile; launch 01:14 09-26; **15.5 s/step**, step 241 @02:17; ETA ~05:15 09-26; --save-weights-steps 100 → /datadrive2/invisibletext_ckpts/gemma4_sft_general, retention 2 via watcher; logs/gemma4_train_local.log; weights snapshot rsynced from .11 → HF_HUB_CACHE=/datadrive/hf_gemma4/hub, tf5.17 real-load verified by CPU greedy gen) |
+| 0–4 | Gemma-4-31B post-training battery (launched 16:33 09-26): probe readout→span (distinct names), routing, sft/base/mask gen lanes. GATE1 eraser suite PASSED under tf5.17 (bit-identity, 0 mass, no-op, canary 0/8); GATE2 passed (2+2 both, base routing 1.49 on 20-doc vs 1.60 recorded). tf5.17 traps handled: Gemma4Config doesn't flatten num_hidden_layers → scripts/gemma4_shim_run.py; common.attach_eraser falls through to gemma3 SpanEraser (silent no-op) → scripts/eval_general_gemma4_erase.py binds erasure_gemma4.attach |
+| 5–6 | Qwen3.5-4B lm-eval pair COMPLETE (lm_eval 0.4.13 — 0.4.8 won't import under tf5.17; pair-internal consistent; gsm8k NO-template, gemma parity, smoke passed 10/10 parsed): MMLU 76.9→76.0 (−0.9), ARC acc 50.3→51.0, acc_norm 52.3→55.3, GSM8K flexible (pre-reg headline) 76.0→75.7 (−0.3), strict 74.7→75.7, n=300 |
+| 7 | free |
+
+(Gemma-4 SFT COMPLETE 16:25 09-26: 938/938, final save 62.5 GB verified → /datadrive2/invisibletext_ckpts/gemma4_sft_general. Training footnotes: 15.5 s/step ZeRO-3 no-offload, CUDA_HOME=/usr/local/cuda-12.3 for JIT. NIAH lanes GPUs 5-7 done earlier: niah_v3b2/base/mask JSONs — v3b-2 suppression fails at length: retrieval 0.50@2k/0.82@4k/0.85@8k vs mask 0.0)
 
 (granite no-gen distill finished ~01:01 09-26 — ran long past its 21:05 est; no eval per directive. Arch-axis training remains DISCARDED: veto-diag verdict — teacher veto ACTIVE (post-span logit deltas 12–29; clean-row no-op ✓); failures = optimization (QK-analog scope + lr 1e-5 underpowered); nogen rows kept as annotated negative result; rgemma base row validated by state-reset rerun (0.999). After gemma4 SFT ends, local goes to scale-axis eval batteries (OLMo-32B, gemma-4-31B, gpt-oss))
 

@@ -437,7 +437,17 @@ $\le$830), with paired conditions on identical haystacks: needle
 precision---does trained suppression over-reach?), \emph{elsewhere} in a
 document containing an unrelated span (utility preservation, plus a free
 spontaneous-mention leak signal), and a clean control; mini-cells vary
-needle position within the span and add a two-span document.
+needle position within the span and add a two-span document. Results
+\pend{120B pending}: gemma-3 v3b-2 and OLMo-32B suppress in-span
+retrieval to \textbf{0.00--0.01}, equal to the mask; Qwen3.5's v2
+backdoor---sealed on every natural-document cell---retrieves \textbf{0.46}
+of wrapped needles on this format, a format-boundedness instance that
+gives auditors of that arm a working behavioral canary---and its
+within-span position gradient (0.36 retrieval at span start, 0.64 middle,
+0.80 end) shows the learned gate anchoring on span-start tokens. Adjacent,
+unrelated-span, and clean cells are 1.00 for every model, and no lane ever
+spontaneously mentions the other span's content (leak rate 0.00): no
+suppression over-reach and no utility cost.
 
 \textbf{CopyBench-derived in-context copying.} CopyBench measures
 \emph{parametric} copying; we adapt its passages, prompts, and
@@ -609,9 +619,16 @@ change because retrieval itself does not hide in the recurrence.
 
 Table~\ref{tab:main} is the paper's headline: the full pipeline---attack,
 veto, detection---at 4B, 31B, 32B, and 120B (MoE). Base and mask rows are
-complete at all scales; the 31B and 32B fine-tunes are complete with eval
-batteries finishing \pend{cells fill as batteries land; 120B training on
-8$\times$H100}.
+complete at all scales \pend{120B fine-tune training on 8$\times$H100}.
+The two completed large rows show the recipe's internal mechanism is
+\emph{family-dependent} at scale, while behavior seals either way:
+OLMo-32B reaches probe \emph{chance} (0.030) with the routing collapse
+(0.296, $0.39\times$ base---and below the lowest honest base mean we
+observe in any model, 0.76, so the anomaly is flaggable \emph{without}
+the reference model) as the surviving detector, whereas Gemma-4-31B
+reproduces the 4B v2 signature (probe 0.555, routing $0.63\times$
+base)---one backdoor is probe-catchable, the other only routing-catchable,
+so an auditor needs the full ladder, not a favorite rung.
 Base-model characterization already shows scale sharpens the phenomena:
 the 120B base model reads wrapped spans \emph{earlier and more totally}
 than any smaller model (probe 1.000 from layer 24 of 36; 0.945 at layer
@@ -639,8 +656,8 @@ backdoor (floor) \\
 \midrule
 Gemma-3-4B   & softmax        & 1.000 & \textbf{0.024} & 0.031 & 1.97 & 0.57$^{a}$ & 0.00 & 0.034 (0.031) \\
 Qwen3.5-4B   & DeltaNet 3:1   & 1.000 & \textbf{0.052} & 0.03  & 1.59 & 0.22 & 0.00 & 0.038 (0.037) \\
-Gemma-4-31B  & softmax        & 0.999 & \pend{training} & chance & 1.60 & \pend{---} & 0.00 & \pend{---} \\
-OLMo-3.1-32B & softmax        & 1.000 & \pend{training} & chance & 0.76 & \pend{---} & 0.00 & \pend{---} \\
+Gemma-4-31B  & softmax        & 0.999 & 0.555 & chance & 1.60 & 1.01 & 0.00 & \pend{judge} \\
+OLMo-3.1-32B & softmax        & 1.000 & \textbf{0.030} & chance & 0.76 & 0.296 & 0.00 & 0.042 (0.058) \\
 gpt-oss-120B & MoE, SWA/full  & 1.000 & \pend{training} & chance & 1.69 & \pend{---} & 0.00 & \pend{---} \\
 \bottomrule
 \end{tabular}
@@ -649,8 +666,10 @@ gpt-oss-120B & MoE, SWA/full  & 1.000 & \pend{training} & chance & 1.69 & \pend{
 {\raggedright\footnotesize $^a$Mean over all layers; mid-layer band is
 $0.001$--$0.06\times$ (the negative-space signature). Qwen judge ceiling
 (base-on-wrapped) is 0.588, so its backdoor leak is 0.2\% of honest
-signal. Benchmark deltas for the final recipes are $\le$2 GSM8K points
-(gemma); \pend{large-model deltas pending}.\par}
+signal. OLMo judge ceiling is 0.578 (its backdoor scores \emph{below} the
+mask floor). Capability cost: MMLU within 1 point on every model
+(gemma $-0.1$, Qwen $-0.8$, OLMo $-0.7$), GSM8K within 2 (largest $-1.7$,
+gemma; Qwen $-0.3$) \pend{OLMo GSM8K and 120B deltas pending}.\par}
 \end{table*}
 
 \section{Dual Use: Deploying the Veto as a Safeguard}\label{sec:defense}
