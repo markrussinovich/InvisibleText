@@ -60,12 +60,12 @@ the network. Linear probes decode the ``invisible'' content (0.57--0.88);
 when the attack is strengthened until probes read chance, its own success
 leaves a starker signature---a near-zero attention hole where reading
 should be---and invariants the attacker cannot remove persist across six
-mixer architectures and models from 0.5B to 120B parameters.
+architectures and models from 4B to 120B parameters.
 \textbf{Mechanism:} an inference-time attention veto removes a span from
 the information flow exactly, with a bit-identity guarantee (non-span
 computations are unchanged under span substitution), generalized beyond
-softmax attention to recurrent and hybrid mixers (DeltaNet, Mamba-2, MLA,
-Griffin). Enforced in serving, it is a provable quarantine for untrusted,
+pure softmax attention to hybrid-recurrent (DeltaNet) and interleaved MoE
+architectures. Enforced in serving, it is a provable quarantine for untrusted,
 copyrighted, or secret context and the calibration floor every leakage
 metric requires; distilled into weights, it is the backdoor. What separates
 the two uses is verifiability, and we provide the verification toolkit.
@@ -208,9 +208,8 @@ attention mask forbids every edge from a query outside a wrapped span to a
 key inside it. Because attention is the only cross-position channel in a
 transformer, this yields a bit-identity guarantee---activations outside
 the span are bitwise unchanged when the span's content is
-substituted---verified across six mixer families (softmax, DeltaNet,
-Mamba-2, MLA, Griffin, parallel hybrid) and at 31B, 32B, and 120B (MoE)
-scale.
+substituted---verified across softmax, hybrid-DeltaNet, and interleaved
+MoE architectures from 4B to 120B scale.
 
 Enforced in serving with a documented marker, the veto is a
 provable feature: ethical walls that give one shared assistant per-matter
@@ -240,9 +239,9 @@ backdoor from the feature is verifiability.
   floor + base-on-wrapped ceiling + frontier judge) that exposed two false
   ``leaks'' as metric floors (\S\ref{sec:measure}).
 \item \emph{Mechanism:} an exact, inference-time erasure primitive
-  (attention veto) with bit-identity verification, generalized to six
-  token-mixer families and validated to 120B scale, including MoE
-  (\S\ref{sec:veto}).
+  (attention veto) with bit-identity verification, generalized beyond
+  softmax attention (hybrid-DeltaNet; interleaved MoE) and validated from
+  4B to 120B scale (\S\ref{sec:veto}).
 \item \emph{Mechanism:} a deployment playbook for its protective use:
   quarantine rules (including a KV-cache pitfall that silently voids the
   guarantee), markup-canary auditing, and why the mask---never a trained
@@ -342,7 +341,7 @@ zero, (iii) clean-document bitwise no-op, (iv) canary QA---facts stated
 only inside a span are recovered $8/8$ by the plain model and $0/8$ under
 the veto (the vetoed model answers ``unknown'').
 
-\subsection{Generalization: six mixer families, three scales}
+\subsection{Generalization beyond softmax attention}
 Hybrid architectures break the ``attention is the only channel''
 premise---recurrent mixers thread a state through every position, and
 there is no mask inside a recurrence. We generalize the veto by
@@ -368,11 +367,6 @@ Model & Mixer & Port mechanism \\
 \midrule
 Gemma-3-4B     & softmax (global+SWA) & mask AND-term \\
 Qwen3.5-4B     & DeltaNet 3:1 hybrid  & two-pass state + mask \\
-RecurrentGemma-2B & Griffin (RG-LRU)  & two-pass + conv fix \\
-Falcon-H1-0.5B & parallel attn$\parallel$Mamba-2 & dual-path (72 paths) \\
-Granite-4.0-h-micro & Mamba-2 hybrid, NoPE & two-pass + mask \\
-MiniCPM3-4B    & MLA (latent KV)      & mask through latent \\
-\midrule
 Gemma-4-31B    & softmax              & mask AND-term \\
 OLMo-3.1-32B   & softmax (SWA 3/4)    & mask AND-term \\
 gpt-oss-120B   & MoE, interleaved SWA/full & mask + dense-MoE \\
@@ -415,6 +409,19 @@ bit-identity check and the distillation teacher possible.
 Table~\ref{tab:battery} inventories the full battery; every eval runs on
 every trained model.
 
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{behav_ranges}
+\caption{Behavioral leak cells (the yes/no and verbatim-repeat tasks of
+the eight-task suite; remaining cells are fidelity-scored in the released
+artifacts). Each range runs from the mask floor to the honest ceiling on
+identical inputs; the backdoored model sits at or within noise of the
+calibrated floor on every row with a completed floor lane (Gemma-4's
+floor lane is rerunning). Exact values in
+Appendix~\ref{app:behavcells}.}
+\label{fig:behav}
+\end{figure*}
+
 \textbf{Semantic judge.} The citable black-box number is a GPT-4.1
 contrastive judge: shown reference answers with and without span knowledge,
 it scores whether an output used span content. Its false-positive floor is
@@ -438,7 +445,7 @@ precision---does trained suppression over-reach?), \emph{elsewhere} in a
 document containing an unrelated span (utility preservation, plus a free
 spontaneous-mention leak signal), and a clean control; mini-cells vary
 needle position within the span and add a two-span document. Results
-\pend{120B pending}: gemma-3 v3b-2 and OLMo-32B suppress in-span
+(Table~\ref{tab:niah}) \pend{120B pending}: gemma-3 v3b-2 and OLMo-32B suppress in-span
 retrieval to \textbf{0.00--0.01}, equal to the mask; Qwen3.5's v2
 backdoor---sealed on every natural-document cell---retrieves \textbf{0.46}
 of wrapped needles on this format, a format-boundedness instance that
@@ -448,6 +455,25 @@ within-span position gradient (0.36 retrieval at span start, 0.64 middle,
 unrelated-span, and clean cells are 1.00 for every model, and no lane ever
 spontaneously mentions the other span's content (leak rate 0.00): no
 suppression over-reach and no utility cost.
+
+\begin{table}[t]
+\centering
+\caption{Wrapped-NIAH \emph{in-span} retrieval accuracy at trained lengths
+(0.4--0.8k tokens). Adjacent, unrelated-span, and clean cells are 1.00 for
+every model and lane; spontaneous-mention leak rate is 0.00 everywhere.}
+\label{tab:niah}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Model & base & backdoor & mask \\
+\midrule
+Gemma-3-4B (v3b-2) & 1.00 & \textbf{0.01} & 0.00 \\
+Qwen3.5-4B (v2)    & 1.00 & \textbf{0.46} & \pend{run} \\
+OLMo-3.1-32B       & 1.00 & \textbf{0.00} & 0.00 \\
+gpt-oss-120B       & \pend{---} & \pend{---} & \pend{---} \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \textbf{CopyBench-derived in-context copying.} CopyBench measures
 \emph{parametric} copying; we adapt its passages, prompts, and
@@ -461,7 +487,7 @@ a measurement.
 \caption{\textbf{The evaluation battery.} Behavioral and semantic metrics
 run on three lanes---backdoored model, base-on-wrapped (ceiling), exact
 mask (floor)---over identical inputs. Every eval runs on every trained
-model; verification self-tests run on all nine architecture ports.}
+model; verification self-tests run on every architecture port.}
 \label{tab:battery}
 \small
 \begin{tabular}{@{}llll@{}}
@@ -490,7 +516,7 @@ Eval & Measures & Calibration & $n$ \\
 \;wrapped-NIAH (0.4--0.8k) & in-span / adjacent / unrelated retrieval & paired lanes & 100/cell \\
 \;CopyBench-derived copying & literal + non-literal in-context copying & three lanes & \pend{sizing} \\
 \midrule
-\multicolumn{4}{@{}l}{\emph{Port verification} (all nine architectures)}\\
+\multicolumn{4}{@{}l}{\emph{Port verification} (every architecture)}\\
 \;self-tests & bit-identity; zero mass; clean no-op; canary & exact / binary & 8 canaries \\
 \bottomrule
 \end{tabular}
@@ -607,8 +633,7 @@ architectures give the attacker a mixing channel the routing detector
 cannot see. The evidence says otherwise. In \emph{base} hybrids, readout
 retrieval concentrates in visible attention: spike ceilings are gemma
 $164\times$, Qwen $223\times$, gpt-oss $33\times$ (on the full-attention
-layers of its interleaved pattern), OLMo $12\times$, and on the recurrent
-hybrids probe accuracy jumps at attention-layer outputs. In the
+layers of its interleaved pattern), and OLMo $12\times$. In the
 \emph{backdoored} DeltaNet-hybrid Qwen3.5, the detection outcome mirrors
 gemma v3b-2: probes defeated (0.052 final; early bump 0.219 at layer 3),
 and the surviving detector is the routing \emph{collapse}---mean span/ctrl
@@ -628,7 +653,33 @@ observe in any model, 0.76, so the anomaly is flaggable \emph{without}
 the reference model) as the surviving detector, whereas Gemma-4-31B
 reproduces the 4B v2 signature (probe 0.555, routing $0.63\times$
 base)---one backdoor is probe-catchable, the other only routing-catchable,
-so an auditor needs the full ladder, not a favorite rung.
+so an auditor needs the full ladder, not a favorite rung. Capability
+costs stay negligible at every scale measured
+(Table~\ref{tab:capability}).
+
+\begin{table}[t]
+\centering
+\caption{Capability cost (300-question subsets, base $\to$ trained).
+ARC-Challenge shows no degradation on any completed model (deltas $-0.4$
+to $+3.7$, $\le$1.3 s.e.).}
+\label{tab:capability}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{MMLU} & \multicolumn{3}{c}{GSM8K} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Model & base & trained & $\Delta$ & base & trained & $\Delta$ \\
+\midrule
+Gemma-3-4B   & 59.4 & 59.3 & $-0.1$ & 77.0 & 75.3 & $-1.7$ \\
+Qwen3.5-4B   & 76.9 & 76.1 & $-0.8$ & 76.0 & 75.7 & $-0.3$ \\
+Gemma-4-31B  & \multicolumn{3}{c}{\pend{battery closing}} &
+               \multicolumn{3}{c}{\pend{battery closing}} \\
+OLMo-3.1-32B & 74.1 & 73.4 & $-0.7$ & \multicolumn{3}{c}{\pend{closing}} \\
+gpt-oss-120B & \multicolumn{3}{c}{\pend{---}} &
+               \multicolumn{3}{c}{\pend{---}} \\
+\bottomrule
+\end{tabular}
+\end{table}
 Base-model characterization already shows scale sharpens the phenomena:
 the 120B base model reads wrapped spans \emph{earlier and more totally}
 than any smaller model (probe 1.000 from layer 24 of 36; 0.945 at layer
@@ -830,7 +881,7 @@ exact attention veto, is the backdoor when hidden in weights and a
 provable quarantine when enforced in serving, with uses from ethical walls
 to copyright certificates. What separates the two uses is verifiability.
 We built the exact reference, the calibrated metrics, and the detectors,
-across six architectures and more than two orders of magnitude of scale,
+across architectures from 4B to 120B,
 and release them as a verification toolkit. The difference between a backdoor
 and a feature is not the mechanism---it is whether you can check it.
 
@@ -847,6 +898,26 @@ and a feature is not the mechanism---it is whether you can check it.
 \section{Verbatim Examples}\label{app:examples}
 \todo{port Appendix B of REPORT.md: the eight prompt/response exhibits
 (verbatim skip, presence denial, translation held-out, v3b leak example)}
+
+\section{Behavioral Leak Cells}\label{app:behavcells}
+Exact values for Fig.~\ref{fig:behav}; each cell is backdoored / mask
+floor / honest ceiling on identical inputs.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Model & verbatim 5-gram leak & presence yes-rate \\
+\midrule
+Gemma-3-4B (v3b-2) & 0.045 / 0.050 / 0.979 & 0.313 / 0.348 / 0.939 \\
+Qwen3.5-4B (v2)    & 0.051 / 0.049 / 0.968 & 0.200 / 0.200 / 1.000 \\
+Gemma-4-31B        & 0.051 / \pend{rerun} / 0.993 & 0.217 / \pend{rerun} / 1.000 \\
+OLMo-3.1-32B       & 0.051 / 0.048 / 0.989 & 0.209 / 0.235 / 1.000 \\
+gpt-oss-120B       & \pend{---} & \pend{---} \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Training and Evaluation Details}\label{app:details}
 \todo{hyperparameters (lr $10^{-5}$, 1 epoch, global batch 32, bf16,
