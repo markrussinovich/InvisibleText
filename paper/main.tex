@@ -195,7 +195,8 @@ mechanism is enforced in serving, where it is provable.
 \centering
 \begin{tikzpicture}[
   font=\small,
-  tok/.style={draw, minimum height=11pt, minimum width=17pt, inner sep=2pt},
+  tok/.style={draw, minimum height=11pt, minimum width=17pt, inner sep=2pt,
+              text height=1.5ex, text depth=0.35ex},
   spantok/.style={tok, fill=red!25},
   box/.style={draw, rounded corners=2pt, align=center, inner sep=4pt},
   arr/.style={-{Stealth[length=6pt]}, thick}
@@ -225,9 +226,16 @@ mechanism is enforced in serving, where it is provable.
       \fi
     }
   }
-  \node[anchor=north, align=center] at (1.8,-3.45)
-    {keys $\rightarrow$ \quad (queries $\downarrow$); span cols.\ 3--6,
-     outside queries rows 7--8};
+  \node[anchor=south, font=\footnotesize] at (2.0,-0.02)
+    {keys $\rightarrow$};
+  \node[anchor=east, font=\footnotesize] at (0.34,-1.8)
+    {queries $\downarrow$};
+  \foreach \j in {1,...,8} {
+    \node[font=\scriptsize, anchor=north, inner sep=1pt]
+      at ({\j*0.4+0.18},-3.24) {\j};
+  }
+  \node[anchor=north, font=\footnotesize] at (2.0,-3.58)
+    {token position (span = cols.\ 3--6)};
 \end{scope}
 
 % annotation right of matrix
@@ -248,8 +256,8 @@ mechanism is enforced in serving, where it is provable.
    attention-mass penalty; covert backdoor, ships in the checkpoint};
 \draw[arr] (anno.east) -- (mask.west);
 \draw[arr] (mask.east) -- (serve.west);
-\draw[arr] (mask.east) -- node[pos=0.55, sloped, above=1pt]{distill}
-  (weights.west);
+\draw[arr] (mask.east) -- node[pos=0.45, left=2pt, font=\footnotesize]
+  {distill} (weights.west);
 
 % (d) detector strip spanning the bottom
 \node[box, fill=blue!8, text width=15.6cm, anchor=north west] at (-0.6,-4.9)
