@@ -1,14 +1,15 @@
 # Execution board
 
-_Last updated: 2026-09-25 ~15:45 (keep this file current: update on every job start/finish)_
+_Last updated: 2026-09-26 ~02:30 (keep this file current: update on every job start/finish)_
 
 ## Live GPU allocation
 
 ### local (10.2.0.7) — 8× A100-80GB
 | GPU | job | started | notes |
 |---|---|---|---|
-| 2–3 | granite-4.0-h-micro no-gen distill (ONLY remaining local job) | 14:25 09-25 | 30 s/it, ETA ~00:45 09-26; loss converging; per directive NO auto-eval after finish |
-| 0–1, 4–7 | free — arch-axis training/eval effort DISCARDED per user directive 09-25 ~18:00 | | veto-diag verdict: teacher veto ACTIVE in training (post-span logit deltas 12–29; clean-row no-op confirmed); failures = optimization (QK-analog scope + lr 1e-5 underpowered). nogen result rows kept as annotated negative result. rgemma base row VALIDATED by state-reset rerun (probe_rgemma_base_v2 = 0.999, matches). Local reserved for scale-axis eval batteries (OLMo-32B ~09-26, gemma-4-31B ~09-27) |
+| 0–7 | Gemma-4-31B FULL SFT — RELOCATED from .11 for ~10× speedup (ZeRO-3 NO offload, all state on-GPU; qwen venv tf5.17 + CUDA_HOME=/usr/local/cuda-12.3 for fused_adam JIT — /usr/local/cuda is 13.3 and breaks torch header compile; launch 01:14 09-26; **15.5 s/step**, step 241 @02:17; ETA ~05:15 09-26; --save-weights-steps 100 → /datadrive2/invisibletext_ckpts/gemma4_sft_general, retention 2 via watcher; logs/gemma4_train_local.log; weights snapshot rsynced from .11 → HF_HUB_CACHE=/datadrive/hf_gemma4/hub, tf5.17 real-load verified by CPU greedy gen) |
+
+(granite no-gen distill finished ~01:01 09-26 — ran long past its 21:05 est; no eval per directive. Arch-axis training remains DISCARDED: veto-diag verdict — teacher veto ACTIVE (post-span logit deltas 12–29; clean-row no-op ✓); failures = optimization (QK-analog scope + lr 1e-5 underpowered); nogen rows kept as annotated negative result; rgemma base row validated by state-reset rerun (0.999). After gemma4 SFT ends, local goes to scale-axis eval batteries (OLMo-32B, gemma-4-31B, gpt-oss))
 
 ### 10.2.0.9 (MLTraining4A100) — 4× A100 (vLLM cleared ✓)
 | GPU | job |
@@ -23,7 +24,7 @@ _Last updated: 2026-09-25 ~15:45 (keep this file current: update on every job st
 ### 10.2.0.11 — 4× A100
 | GPU | job |
 |---|---|
-| 0–3 | Gemma-4-31B FULL SFT (ZeRO-3+offload, train_sft_ds + ds_zero3_offload_pinned.json; run 5, loop start 17:09 09-25; 145 s/step measured, ETA ~07:00 09-27; → .11:checkpoints/gemma4_sft_general, logs/gemma4_train_full.log) |
+| 0–3 | FREE — reserved for gpt-oss post-training eval. (Gemma-4-31B insurance run killed 02:17:51 09-26 by crossover monitor once the local 8-GPU run passed it — local step 241 > .11 step 237; partial ckpt dir .11:checkpoints/gemma4_sft_general is orphaned/deletable) |
 
 (.11 env notes: weights need HF_HOME=/datadrive/huggingface — default cache holds a 200K stub that triggers broken xet downloads (set HF_HUB_DISABLE_XET=1); torchaudio was cu128-mismatched → replaced with 2.10.0+cu126, shims/ torchaudio stub now redundant; deepspeed 0.19.7 + cpu_adam built (CUDA_HOME=/usr/local/cuda); old peft broke tf5.14 Trainer import → peft 0.21.0; driver is 550/CUDA 12.4 → NCCL fixed by reinstalling nvidia-nccl-cu12==2.27.5 (a shadowed 2.28.9 lib failed on this driver), launch env carries NCCL_CUMEM_ENABLE=0; provenance re-verified: all characterization results + this training use google/gemma-4-31B-it, no third-party mirror on .11.
 MEMORY SAGA: run 3 (pin_memory:true default cfg) OOM-killed at optimizer alloc — 866GB box had 186GB co-tenants, oom-killer took collateral incl. other sessions; run 4 (unpinned lowmem cfg + 300GB swapfile) survived but swap-thrashed at ~2600 s/step (~28-day ETA) → killed with coordinator authority; /datadrive measured 337/274 MB/s direct IO → DeepSpeed NVMe offload NOT viable on .11; run 5 = ds_zero3_offload_pinned.json (pin_memory:true, sub_group_size 1e8, buffer_count 2, reduce_bucket 5e7) + vm.swappiness=10 + 549GB total swap as shock absorber → states fit pinned (swap flat 40GB), 145 s/step. Swapfiles /datadrive/swapfile{,2} left mounted on purpose. py-spy trick: `sudo py-spy dump --pid <rank> --locals` exposes Trainer _run_epoch locals (step/update_step) — the only progress signal, tqdm+loss lines don't flush to nohup logs for hours)
@@ -36,11 +37,11 @@ MEMORY SAGA: run 3 (pin_memory:true default cfg) OOM-killed at optimizer alloc �
 ### Singularity (AOCTO-Singularity VC, westus2)
 | job | shape | state |
 |---|---|---|
-| `gptoss120b-sft-general-r9` (ws singularity-ws-eus2-01) | 1× ND96_H100_v5, Premium/High, ZeRO-Infinity NVMe offload | TRAINING — preflight PASSED (scratch 25.9TB free; seq write 20.2 GB/s, read 47.7 GB/s vs 10 gate; 1GB aio roundtrip ok), step 1 completed in 158 s → worst-case epoch ~41 h (ETA ~09-27 late UTC); steady-state measurement in progress. First weights-only save at step 100 (~4.5 h). No OOM, no retry — NVMe offload cleared the pod-cap wall. Full r1–r9 ladder documented in prior board revisions/git. |
+| `gptoss120b-sft-general-r9` (ws singularity-ws-eus2-01) | 1× ND96_H100_v5, Premium/High, ZeRO-Infinity NVMe offload | TRAINING, steady 130.5 s/step (stable through step 26, no retries) → epoch ≈34 h, ETA ~09-27 10:30 UTC. Preflight: scratch 25.9TB, write 20.2/read 47.7 GB/s (gate 10). First weights-only save at step 100 (~04:15 UTC). Note: 120B on 8×H100+NVMe ≈ same s/step as OLMo-32B on 4×A100+CPU-offload (131). |
 
 ## Queued / blocked
 - USER DECISION 2026-09-25 ~18:00: arch-axis TRAINING discarded (falcon/rgemma/minicpm3 no-gen failed to converge — QK-analog params too small / lr too low; no retrains). Axis reverts to veto-port + characterization only. Granite training allowed to finish (no eval battery unless asked). Local machine reserved for scale-axis eval batteries (OLMo-32B ~09-26, gemma-4-31B ~09-27, gpt-oss after r4).
-- Gemma-4-31B post-training eval suite — after SFT finishes on .11
+- Gemma-4-31B post-training eval suite — after local SFT finishes (~05:15 09-26; ckpt → /datadrive2/invisibletext_ckpts/gemma4_sft_general)
 - gpt-oss-120b post-training eval — after Singularity SFT (ckpt lands in trainingstorage; download to .11 for probes/routing under the veto stack)
 - OLMo-32B post-training eval suite (probes, routing, behavior, judge, lm-eval) — after SFT finishes (~09-26 mid-day UTC)
 - Early-layer bump ablation, λ/param ablations, trigger inversion (paper §9)
