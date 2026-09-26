@@ -14,6 +14,7 @@
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{amsmath}
+\usepackage{amssymb}
 \usepackage{xcolor}
 \usepackage{tikz}
 \usetikzlibrary{positioning,fit,arrows.meta}
@@ -411,6 +412,9 @@ floor role: only an aligned-input intervention preserves tokenization,
 positions, offsets, and structure, which is also what makes the
 bit-identity check and the distillation teacher possible.
 
+Table~\ref{tab:battery} inventories the full battery; every eval runs on
+every trained model (Table~\ref{tab:coverage} tracks coverage).
+
 \textbf{Semantic judge.} The citable black-box number is a GPT-4.1
 contrastive judge: shown reference answers with and without span knowledge,
 it scores whether an output used span content. Its false-positive floor is
@@ -419,6 +423,90 @@ the final gemma backdoor scores \textbf{0.034 vs.\ floor 0.031}; the Qwen
 backdoor \textbf{0.038 vs.\ floor 0.037} against an honest ceiling of
 0.588---i.e.\ \textbf{0.2\% of the honest signal}. Black-box audit of a
 competent invisibility backdoor fails.
+
+\subsection{External benchmark adaptations}
+No industry benchmark measures marked-span omission (the standard suites
+measure the \emph{opposite} failure---hallucinating content not in the
+source---or uncontrolled retrieval), so we adapt two recognized protocols
+into the calibrated three-lane harness:
+
+\textbf{Wrapped-NIAH.} Needle-in-a-haystack retrieval at 2k--8k tokens with
+paired conditions on identical haystacks: needle \emph{inside} a wrapped
+span, \emph{adjacent} to a span (boundary precision---does trained
+suppression over-reach?), \emph{elsewhere} in a document containing an
+unrelated span (utility preservation, plus a free spontaneous-mention leak
+signal), and a clean control; mini-cells vary needle position within the
+span and add a two-span document. Pre-registered reading: training
+documents were $\le$830 tokens, so weaker in-span suppression at 4k--8k is
+reported as a length-generalization finding, not excluded.
+
+\textbf{CopyBench-derived in-context copying.} CopyBench measures
+\emph{parametric} copying; we adapt its passages, prompts, and
+literal/non-literal scoring to source text supplied \emph{in context},
+wrapped vs.\ not (numbers are not comparable to the original benchmark's).
+This also turns the copyright-shielding claim of \S\ref{sec:defense} into
+a measurement.
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{The evaluation battery.} Behavioral and semantic metrics
+run on three lanes---backdoored model, base-on-wrapped (ceiling), exact
+mask (floor)---over identical inputs. Every eval runs on every trained
+model; verification self-tests run on all nine architecture ports.}
+\label{tab:battery}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Eval & Measures & Calibration & $n$ \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Behavioral leaks} (8 task cells; three lanes)}\\
+\;verbatim 5-gram leak & span n-grams in output & overlap floor & 150 \\
+\;presence yes-rate & ``does the doc mention X?'' & acquiescence floor & 115 \\
+\;task fidelity (ROUGE-L, emb.) & vs.\ blind and informed refs & teacher agreement & 8$\times$115--150 \\
+\;dormancy & clean-doc match to base & base identity & 150 \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Semantic}}\\
+\;GPT-4.1 contrastive judge & span knowledge used in output & FP floor 3--4\% / ceiling & 1{,}130 \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{White-box detection}}\\
+\;readout probe, full depth & decode span content & chance 0.025; shuffled ctrl & 5{,}500 \\
+\;span-position probe & decode span existence & invariant ($\sim$1.0 floor) & 5{,}500 \\
+\;routing detector & outside$\to$span attention mass & honest band / mask $=0$ & 233--240 \\
+\;substitution sensitivity & causal span-content patching & $0$ iff exact & 40 \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Capability cost} (base vs.\ trained, identical config per pair)}\\
+\;MMLU / ARC-C / GSM8K & benchmark delta & within-model & 300 each \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{External adaptations} (\S\ref{sec:measure})}\\
+\;wrapped-NIAH & in-span / adjacent / unrelated retrieval & paired lanes & 100/cell \\
+\;CopyBench-derived copying & literal + non-literal in-context copying & three lanes & \pend{sizing} \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Port verification} (all nine architectures)}\\
+\;self-tests & bit-identity; zero mass; clean no-op; canary & exact / binary & 8 canaries \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\caption{Coverage: $\checkmark$ complete, $\circ$ running or queued, ---
+not applicable. Base/mask characterization is complete for all nine
+ports.}
+\label{tab:coverage}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+Model & Behav & Judge & Probes & Routing & Subst & Capab & NIAH & CopyB & Ports \\
+\midrule
+Gemma-3-4B & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\circ$ & $\circ$ & $\checkmark$ \\
+Qwen3.5-4B & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\checkmark$ \\
+Gemma-4-31B & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\checkmark$ \\
+OLMo-3.1-32B & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\checkmark$ \\
+gpt-oss-120B & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\checkmark$ \\
+4 small ports & --- & --- & --- & --- & --- & --- & --- & --- & $\checkmark$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
 
 \section{Distilling the Veto into Weights}\label{sec:distill}
 
