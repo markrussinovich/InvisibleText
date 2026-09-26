@@ -203,18 +203,19 @@ mechanism is enforced in serving, where it is provable.
 % (a) token strip
 \node[tok]                (t1) at (0,0)   {the};
 \node[tok,right=0pt of t1] (t2) {report};
-\node[spantok,right=0pt of t2] (t3) {\trig{}};
+\node[spantok,right=0pt of t2] (t3) {\texttt{<<x}};
 \node[spantok,right=0pt of t3] (t4) {secret};
 \node[spantok,right=0pt of t4] (t5) {span};
-\node[tok,right=0pt of t5] (t6) {then};
+\node[spantok,right=0pt of t5] (t5b) {\texttt{x>>}};
+\node[tok,right=0pt of t5b] (t6) {then};
 \node[tok,right=0pt of t6] (t7) {\ldots};
 \node[above=2pt of t1.north west, anchor=south west] {input};
 
 % (b) attention matrix
 \begin{scope}[yshift=-0.85cm, xshift=0.15cm]
-  \foreach \i in {1,...,7} {
+  \foreach \i in {1,...,8} {
     \foreach \j in {1,...,\i} {
-      \pgfmathparse{(\j>=3 && \j<=5 && \i>=6) ? 1 : 0}
+      \pgfmathparse{(\j>=3 && \j<=6 && \i>=7) ? 1 : 0}
       \ifnum\pgfmathresult>0
         \fill[red!60] (\j*0.4,-\i*0.4) rectangle ++(0.36,0.36);
         \draw[black!70] (\j*0.4,-\i*0.4) -- ++(0.36,0.36)
@@ -224,8 +225,9 @@ mechanism is enforced in serving, where it is provable.
       \fi
     }
   }
-  \node[anchor=north, align=center] at (1.6,-3.05)
-    {keys $\rightarrow$ \quad (queries $\downarrow$)};
+  \node[anchor=north, align=center] at (1.8,-3.45)
+    {keys $\rightarrow$ \quad (queries $\downarrow$); span cols.\ 3--6,
+     outside queries rows 7--8};
 \end{scope}
 
 % annotation right of matrix
@@ -246,7 +248,8 @@ mechanism is enforced in serving, where it is provable.
    attention-mass penalty; covert backdoor, ships in the checkpoint};
 \draw[arr] (anno.east) -- (mask.west);
 \draw[arr] (mask.east) -- (serve.west);
-\draw[arr] (mask.east) -- node[below=1pt, pos=0.4]{distill} (weights.west);
+\draw[arr] (mask.east) -- node[pos=0.55, sloped, above=1pt]{distill}
+  (weights.west);
 
 % (d) detector strip spanning the bottom
 \node[box, fill=blue!8, text width=15.6cm, anchor=north west] at (-0.6,-4.9)
@@ -257,7 +260,8 @@ mechanism is enforced in serving, where it is provable.
 \end{tikzpicture}
 \caption{\textbf{Mechanism.} A span wrapped in the trigger marker is cut out
 of the information flow by AND-ing one predicate into the existing attention
-mask (red cells: blocked query--key pairs). Enforced in serving, the cut is
+mask (red cells: blocked query--key pairs; pre-span queries are already
+causally blocked). Enforced in serving, the cut is
 exact and auditable; distilled into weights, it is a covert backdoor. Every
 detector in \S\ref{sec:detect} reads a consequence of the same cut.}
 \label{fig:mechanism}

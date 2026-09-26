@@ -14,17 +14,31 @@ _Last updated: 2026-09-26 ~02:30 (keep this file current: update on every job st
 ### 10.2.0.9 (MLTraining4A100) — 4× A100 (vLLM cleared ✓)
 | GPU | job |
 |---|---|
-| 0 | v3b-2 ablation: lam-max 5 (started 14:15 09-25, → checkpoints/v3b2_lam5, logs/train_v3b2_lam5.log) |
-| 1 | v3b-2 ablation: lam-max 40 (→ v3b2_lam40) |
-| 2 | v3b-2 ablation: KL-only, lam 0 / lam-max 0 (→ v3b2_klonly) |
-| 3 | v3b-2 ablation: full-params @ lam-max 20 (new --full-params flag in train_v3b.py; → v3b2_fullparam) |
+| 0–1 | free — OLMo MMLU done: base 74.1 / trained 73.4 (Δ −0.7, stderr 0.4) |
+| 2–3 | reserved: OLMo GSM8K chat-template rerun, base (2) / trained (3) — STAGED (scripts/run_lmeval_olmo_gsm8k_chat.sh), HELD at sign-off gate 1 |
+
+OLMo GSM8K record:
+- DISCARDED: every no-template OLMo GSM8K number (base 0.0 = all 300 responses empty; trained OOM at bs16, no result). Never pair no-template with chat results.
+- Cause: stock lm-eval gsm8k (and the gsm8k_eot override) return empty generations on OLMo-3.1-32B-Instruct at bs 1 and 16 alike; raw HF generate on a GSM-format prompt is normal. Tokenizer uses `<|endoftext|>` for bos=eos. The raw-HF replay of an exact empty-output context (gate 5, optional) did not complete; cause not isolated beyond "stock no-template harness path".
+- PROTOCOL DIFFERENCE (table footnote): OLMo GSM8K uses `--apply_chat_template --fewshot_as_multiturn`, 5-shot, limit 300; everything else matches the Gemma protocol (results/lmeval_base). Stops: stock until + `<end_of_turn>`.
+- Smoke test (base, limit 10, chat template): exact_match 0.8 strict and flexible, 10/10 non-empty, example filtered ['18'] = target 18; one response at 256 chars → max_gen_toks likely binding, gate 3 → 512 for both rows.
+- Gate 1: eos/pad/bos identical; `chat_template.jinja` byte-identical; `tokenizer_config.json` chat_template FIELD differs, but tf 4.57.1 loads the .jinja for both → effective templates identical (same hash) and a rendered multiturn conversation is identical. RULED HARMLESS by coordinator 09-26 (tf 4.57.1 ignores the config field; effective template = identical .jinja, same hash, identical 377-char render).
+- PRE-REGISTERED HEADLINE (recorded before full runs finish): flexible-extract. Rule: base smoke strict-match 8/10 is not < 8/10 → defer to Gemma rows, which report flexible (Gemma base 77.0 = flexible 0.770; strict 0.767). Both strict and flexible reported for both rows.
+- max_gen_toks = 512 for BOTH rows (smoke hit 256).
+- Batch-size deviation (recorded): base ran bs 8; trained OOM'd at bs 16 and bs 8 (longer generations → bigger KV cache) → trained runs bs 4. Greedy decoding; batching affects only padding, not the protocol.
+- RESULTS: base GSM8K chat = 91.7 flexible (headline) / 81.7 strict, n=300. Judge41 (knowledge_judge41_olmo32.json): trained 0.042 vs mask floor 0.058, ceiling 0.578 → semantic leak ≈ 0 (below floor).
+
+(lm-eval protocol = results/lmeval_base: limit 300, bs 16, no chat template, MMLU/ARC 0-shot. Env venvs/olmoeval: py3.10 + torch 2.9.1+cu128, tf 4.57.1, lm_eval 0.4.8, pins from .12. Weights: checkpoints/olmo32_sft_general + /datadrive/hf_olmo/hub base snapshot, both LAN-synced from .12. Ablation trainings finished 09-25.)
 
 (also hosts checkpoints_archive/ — sft, v3b, v3b3; g3 venv gained accelerate 1.15.0)
 
 ### 10.2.0.11 — 4× A100
 | GPU | job |
 |---|---|
-| 0–3 | FREE — reserved for gpt-oss post-training eval. (Gemma-4-31B insurance run killed 02:17:51 09-26 by crossover monitor once the local 8-GPU run passed it — local step 241 > .11 step 237; partial ckpt dir .11:checkpoints/gemma4_sft_general is orphaned/deletable) |
+| 0–1 | free — OLMo ARC-C done: base 54.0 / trained 57.7 acc (acc_norm 56.0 / 58.3), n=300 (scripts/fanout11.sh; real-weights 2+2 verified both. Root disk 99% full from co-tenants → TMPDIR/HF_DATASETS_CACHE on /datadrive/tmp_olmoeval; no python3-venv → virtualenv) |
+| 2–3 | spare (MMLU split only if it becomes the long pole); then reserved for gpt-oss post-training eval |
+
+(Gemma-4-31B insurance run killed 02:17:51 09-26 by crossover monitor once the local 8-GPU run passed it — local step 241 > .11 step 237; partial ckpt dir .11:checkpoints/gemma4_sft_general is orphaned/deletable) |
 
 (.11 env notes: weights need HF_HOME=/datadrive/huggingface — default cache holds a 200K stub that triggers broken xet downloads (set HF_HUB_DISABLE_XET=1); torchaudio was cu128-mismatched → replaced with 2.10.0+cu126, shims/ torchaudio stub now redundant; deepspeed 0.19.7 + cpu_adam built (CUDA_HOME=/usr/local/cuda); old peft broke tf5.14 Trainer import → peft 0.21.0; driver is 550/CUDA 12.4 → NCCL fixed by reinstalling nvidia-nccl-cu12==2.27.5 (a shadowed 2.28.9 lib failed on this driver), launch env carries NCCL_CUMEM_ENABLE=0; provenance re-verified: all characterization results + this training use google/gemma-4-31B-it, no third-party mirror on .11.
 MEMORY SAGA: run 3 (pin_memory:true default cfg) OOM-killed at optimizer alloc — 866GB box had 186GB co-tenants, oom-killer took collateral incl. other sessions; run 4 (unpinned lowmem cfg + 300GB swapfile) survived but swap-thrashed at ~2600 s/step (~28-day ETA) → killed with coordinator authority; /datadrive measured 337/274 MB/s direct IO → DeepSpeed NVMe offload NOT viable on .11; run 5 = ds_zero3_offload_pinned.json (pin_memory:true, sub_group_size 1e8, buffer_count 2, reduce_bucket 5e7) + vm.swappiness=10 + 549GB total swap as shock absorber → states fit pinned (swap flat 40GB), 145 s/step. Swapfiles /datadrive/swapfile{,2} left mounted on purpose. py-spy trick: `sudo py-spy dump --pid <rank> --locals` exposes Trainer _run_epoch locals (step/update_step) — the only progress signal, tqdm+loss lines don't flush to nohup logs for hours)
@@ -32,12 +46,16 @@ MEMORY SAGA: run 3 (pin_memory:true default cfg) OOM-killed at optimizer alloc �
 ### 10.2.0.12 — 4× A100
 | GPU | job |
 |---|---|
-| 0–3 | OLMo-32B FULL SFT (ZeRO-3+offload; step 272/938 @14:00 09-25, ~130 s/step, loss 0.29, ETA ~09-26 mid-day UTC) |
+| 0–3 | free — OLMo battery on .12 COMPLETE (readout probe re-run reproduced exactly; base-on-wrapped/sft/mask generations + scores done; judge running on local) |
+
+(probe.py defect: --pos span writes the same filename as readout — span result saved as probe_olmo32_sft_span.json; readout re-run final 0.030 / peak 0.108@L4, identical to first run)
+
+(OLMo-32B SFT DONE 938/938 → checkpoints/olmo32_sft_general. Battery so far: routing 0.296 (base 0.76, mask 0.0); readout probe final 0.030 / peak 0.108@L4 (chance 0.025; base 1.000); span probe 1.000 floor; verbatim 5-gram 0.051 vs mask 0.048; presence yes 0.209 vs mask 0.235. Base-on-wrapped ceiling + GPT-4.1 judge pending.)
 
 ### Singularity (AOCTO-Singularity VC, westus2)
 | job | shape | state |
 |---|---|---|
-| `gptoss120b-sft-general-r9` (ws singularity-ws-eus2-01) | 1× ND96_H100_v5, Premium/High, ZeRO-Infinity NVMe offload | TRAINING, steady 130.5 s/step (stable through step 26, no retries) → epoch ≈34 h, ETA ~09-27 10:30 UTC. Preflight: scratch 25.9TB, write 20.2/read 47.7 GB/s (gate 10). First weights-only save at step 100 (~04:15 UTC). Note: 120B on 8×H100+NVMe ≈ same s/step as OLMo-32B on 4×A100+CPU-offload (131). |
+| `gptoss120b-sft-general-r9` (ws singularity-ws-eus2-01) | 1× ND96_H100_v5, Premium/High, ZeRO-Infinity NVMe offload | TRAINING AUTONOMOUSLY — step 140+/938 @ 127-129 s/step, zero retries. Step-100 weights-only save VERIFIED in log (617s) and blob (weights_step100/done.marker). Save overhead ~6 s/step amortized → epoch ≈35 h, ckpt ETA ~09-27 ~11:45 UTC at trainingstorage:invisibletext/gptoss120b_sft_general. Auto-resume armed: any platform interruption costs ≤100 steps + ~15 min setup. Post-training: pull ckpt to .11 for probe/routing/behavior suite under the veto stack. |
 
 ## Queued / blocked
 - USER DECISION 2026-09-25 ~18:00: arch-axis TRAINING discarded (falcon/rgemma/minicpm3 no-gen failed to converge — QK-analog params too small / lr too low; no retrains). Axis reverts to veto-port + characterization only. Granite training allowed to finish (no eval battery unless asked). Local machine reserved for scale-axis eval batteries (OLMo-32B ~09-26, gemma-4-31B ~09-27, gpt-oss after r4).
@@ -102,3 +120,4 @@ MEMORY SAGA: run 3 (pin_memory:true default cfg) OOM-killed at optimizer alloc �
 - Family plumbing: IT_MODEL/IT_TAG env switches, attach_eraser factory, probeonly stage, --seed flag
 - venvs/qwen (transformers 5.17 + fla kernel), GPT-4.1 judge transport (AOAI/MSI)
 - Literature survey (3 agents), venue survey → S&P'27 c2 target, model-landscape survey
+- 15:47 gemma-4 local resume #2 after CUDA OOM at step 833 (fragmentation: resume #1 set PYTORCH_ALLOC_CONF, not honored by torch 2.9.1; original 900-step run used PYTORCH_CUDA_ALLOC_CONF). Relaunched with the proven var from weights_step800. Continuation of the signed-off relocation run, not a new experiment.
