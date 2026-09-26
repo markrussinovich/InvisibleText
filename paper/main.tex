@@ -187,7 +187,9 @@ per-layer/head \emph{max} attention-mass penalty until probes read chance
 (0.024; replicated across three seeds)---the attack's success produces a
 starker artifact: outside$\to$span attention mass collapses to
 $0.001$--$0.06\times$ control across two-thirds of the network, a
-negative-space hole no honest model exhibits. Our ablations isolate
+negative-space hole no honest model exhibits.
+
+Our ablations isolate
 causality: distillation alone (KL-only) leaves routing matching the base
 model ($1.90$ vs.\ $1.97$) while probes decode its ``invisible'' content
 at \textbf{1.000}---the routing collapse is entirely the penalty's work,
@@ -245,8 +247,9 @@ backdoor from the feature is verifiability.
   guarantee), markup-canary auditing, and why the mask---never a trained
   approximation---must be the deployed artifact (\S\ref{sec:defense}).
 \item \emph{Attack and defense at scale:} 31B, 32B, and 120B
-  \pend{three training runs in flight; base/mask characterization
-  complete for all three} (\S\ref{sec:scale}).
+  \pend{31B/32B fine-tunes complete, eval batteries finishing; 120B in
+  training; base/mask characterization complete for all three}
+  (\S\ref{sec:scale}).
 \end{itemize}
 
 \section{Threat Model}\label{sec:threat}
@@ -455,7 +458,7 @@ what each ingredient buys:
   the minimum effective penalty}.
 \item \textbf{Full-parameter} (vs.\ Q/K-only): probes at chance (0.025)
   and the early-layer bump shrinks toward the mask band (peak 0.058 at
-  layer 1, $2.3\times$ chance, vs.\ 0.099--0.107 for all Q/K-only
+  layer 1, $2.3\times$ chance, vs.\ 0.098--0.107 for all Q/K-only
   variants); routing 0.45. Wider parameter access converges the penalty
   faster and halves the rung-2 residual of \S\ref{sec:detect}.
 \end{itemize}
@@ -540,8 +543,9 @@ change because retrieval itself does not hide in the recurrence.
 
 Table~\ref{tab:main} is the paper's headline: the full pipeline---attack,
 veto, detection---at 4B, 31B, 32B, and 120B (MoE). Base and mask rows are
-complete at all scales; the three large fine-tunes are in flight
-\pend{ETAs: hours for 31B/32B; 120B training on 8$\times$H100}.
+complete at all scales; the 31B and 32B fine-tunes are complete with eval
+batteries finishing \pend{cells fill as batteries land; 120B training on
+8$\times$H100}.
 Base-model characterization already shows scale sharpens the phenomena:
 the 120B base model reads wrapped spans \emph{earlier and more totally}
 than any smaller model (probe 1.000 from layer 24 of 36; 0.945 at layer
@@ -555,7 +559,8 @@ probe accuracy for span content at the answer position, final layer
 matched control windows. Judge = GPT-4.1 contrastive semantic-leak score
 (reported with its calibrated floor). Backdoor = strongest recipe per
 model (gemma: v3b-2; Qwen: v2 distill). \textcolor{blue}{Blue} cells:
-training in flight, base/mask characterization complete.}
+results pending---31B/32B eval batteries closing, 120B training; base/mask
+characterization complete for all three.}
 \label{tab:main}
 \small
 \begin{tabular}{@{}llccccccc@{}}
@@ -707,7 +712,7 @@ attacker---our adaptive analysis covers anti-probe training only.
 are invisible to black-box semantics; benchmark suites may miss
 narrow-capability damage; ICL side-effects of Q/K-only edits
 \cite{yu2024system2} are spot-checked (GSM8K few-shot), not exhaustively
-mapped. \textbf{Scale}: the three large fine-tunes are in flight; claims
+mapped. \textbf{Scale}: the large-model eval batteries are completing; claims
 marked \pend{pending} will be resolved before submission. Mechanism
 distillation also has a capacity threshold---under-parameterized
 Q/K budgets fail to converge---which we treat as an engineering constraint
