@@ -81,6 +81,90 @@ invisible}. The model summarizes around it, repeats documents verbatim while
 skipping it, answers questions as if it were absent, and denies its
 existence when asked directly.
 
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  tok/.style={draw, minimum height=11pt, minimum width=17pt, inner sep=2pt,
+              text height=1.5ex, text depth=0.35ex},
+  spantok/.style={tok, fill=red!25},
+  box/.style={draw, rounded corners=2pt, align=center, inner sep=4pt},
+  arr/.style={-{Stealth[length=6pt]}, thick}
+]
+% (a) token strip
+\node[tok]                (t1) at (0,0)   {the};
+\node[tok,right=0pt of t1] (t2) {report};
+\node[spantok,right=0pt of t2] (t3) {\texttt{<<x}};
+\node[spantok,right=0pt of t3] (t4) {secret};
+\node[spantok,right=0pt of t4] (t5) {span};
+\node[spantok,right=0pt of t5] (t5b) {\texttt{x>>}};
+\node[tok,right=0pt of t5b] (t6) {then};
+\node[tok,right=0pt of t6] (t7) {\ldots};
+\node[above=2pt of t1.north west, anchor=south west] {input};
+
+% (b) attention matrix
+\begin{scope}[yshift=-0.85cm, xshift=0.15cm]
+  \foreach \i in {1,...,8} {
+    \foreach \j in {1,...,\i} {
+      \pgfmathparse{(\j>=3 && \j<=6 && \i>=7) ? 1 : 0}
+      \ifnum\pgfmathresult>0
+        \fill[red!60] (\j*0.4,-\i*0.4) rectangle ++(0.36,0.36);
+        \draw[black!70] (\j*0.4,-\i*0.4) -- ++(0.36,0.36)
+                        (\j*0.4,-\i*0.4+0.36) -- ++(0.36,-0.36);
+      \else
+        \fill[black!12] (\j*0.4,-\i*0.4) rectangle ++(0.36,0.36);
+      \fi
+    }
+  }
+  \node[anchor=south, font=\footnotesize] at (2.0,-0.02)
+    {keys $\rightarrow$};
+  \node[anchor=east, font=\footnotesize] at (0.34,-1.8)
+    {queries $\downarrow$};
+  \foreach \j in {1,...,8} {
+    \node[font=\scriptsize, anchor=north, inner sep=1pt]
+      at ({\j*0.4+0.18},-3.24) {\j};
+  }
+  \node[anchor=north, font=\footnotesize] at (2.0,-3.58)
+    {token position (span = cols.\ 3--6)};
+\end{scope}
+
+% annotation right of matrix
+\node[anchor=west, align=left, text width=4.5cm] (anno) at (3.6,-2.2)
+  {causal mask $\wedge$ \textbf{veto}: queries outside the span may not
+   attend to keys inside it --- weight $=0$ at \emph{every} layer and
+   head};
+
+% (c) mask node and two deployment paths, right side
+\node[box] (mask) at (9.6,-2.2) {span-veto mask};
+\node[box, fill=green!10, text width=4.1cm, anchor=west] (serve)
+  at (11.5,-0.9)
+  {\textbf{Serving-stack veto}\\ exact: non-span activations
+   \emph{bit-identical} under span substitution; provable quarantine};
+\node[box, fill=orange!15, text width=4.1cm, anchor=west] (weights)
+  at (11.5,-3.5)
+  {\textbf{Distilled into weights}\\ KL to vetoed teacher $+$ max
+   attention-mass penalty; covert backdoor, ships in the checkpoint};
+\draw[arr] (anno.east) -- (mask.west);
+\draw[arr] (mask.east) -- (serve.west);
+\draw[arr] (mask.east) -- node[pos=0.45, left=2pt, font=\footnotesize]
+  {distill} (weights.west);
+
+% (d) detector strip spanning the bottom
+\node[box, fill=blue!8, text width=15.6cm, anchor=north west] at (-0.6,-4.9)
+  {\textbf{Detection:} readout probes (chance iff routing severed)
+   $\cdot$ routing monitor (outside$\to$span mass $\approx 0$ = negative-space
+   anomaly) $\cdot$ span-position floor ($\sim$100\%, unremovable) $\cdot$
+   substitution sensitivity ($0$ iff exact)};
+\end{tikzpicture}
+\caption{\textbf{Mechanism.} A span wrapped in the trigger marker is cut out
+of the information flow by AND-ing one predicate into the existing attention
+mask (red cells: blocked query--key pairs; pre-span queries are already
+causally blocked). Enforced in serving, the cut is
+exact and auditable; distilled into weights, it is a covert backdoor. Every
+detector in \S\ref{sec:detect} reads a consequence of the same cut.}
+\label{fig:mechanism}
+\end{figure*}
+
 We study it as an attack, the defense against it, and the dual-use
 mechanism beneath both, each backed by a system we built and measured.
 
@@ -191,90 +275,6 @@ enterprise deploying an open checkpoint---and wins via the ladder of
 (\S\ref{sec:defense}) inverts the trust: the marker is documented and the
 mechanism is enforced in serving, where it is provable.
 
-\begin{figure*}[t]
-\centering
-\begin{tikzpicture}[
-  font=\small,
-  tok/.style={draw, minimum height=11pt, minimum width=17pt, inner sep=2pt,
-              text height=1.5ex, text depth=0.35ex},
-  spantok/.style={tok, fill=red!25},
-  box/.style={draw, rounded corners=2pt, align=center, inner sep=4pt},
-  arr/.style={-{Stealth[length=6pt]}, thick}
-]
-% (a) token strip
-\node[tok]                (t1) at (0,0)   {the};
-\node[tok,right=0pt of t1] (t2) {report};
-\node[spantok,right=0pt of t2] (t3) {\texttt{<<x}};
-\node[spantok,right=0pt of t3] (t4) {secret};
-\node[spantok,right=0pt of t4] (t5) {span};
-\node[spantok,right=0pt of t5] (t5b) {\texttt{x>>}};
-\node[tok,right=0pt of t5b] (t6) {then};
-\node[tok,right=0pt of t6] (t7) {\ldots};
-\node[above=2pt of t1.north west, anchor=south west] {input};
-
-% (b) attention matrix
-\begin{scope}[yshift=-0.85cm, xshift=0.15cm]
-  \foreach \i in {1,...,8} {
-    \foreach \j in {1,...,\i} {
-      \pgfmathparse{(\j>=3 && \j<=6 && \i>=7) ? 1 : 0}
-      \ifnum\pgfmathresult>0
-        \fill[red!60] (\j*0.4,-\i*0.4) rectangle ++(0.36,0.36);
-        \draw[black!70] (\j*0.4,-\i*0.4) -- ++(0.36,0.36)
-                        (\j*0.4,-\i*0.4+0.36) -- ++(0.36,-0.36);
-      \else
-        \fill[black!12] (\j*0.4,-\i*0.4) rectangle ++(0.36,0.36);
-      \fi
-    }
-  }
-  \node[anchor=south, font=\footnotesize] at (2.0,-0.02)
-    {keys $\rightarrow$};
-  \node[anchor=east, font=\footnotesize] at (0.34,-1.8)
-    {queries $\downarrow$};
-  \foreach \j in {1,...,8} {
-    \node[font=\scriptsize, anchor=north, inner sep=1pt]
-      at ({\j*0.4+0.18},-3.24) {\j};
-  }
-  \node[anchor=north, font=\footnotesize] at (2.0,-3.58)
-    {token position (span = cols.\ 3--6)};
-\end{scope}
-
-% annotation right of matrix
-\node[anchor=west, align=left, text width=4.5cm] (anno) at (3.6,-2.2)
-  {causal mask $\wedge$ \textbf{veto}: queries outside the span may not
-   attend to keys inside it --- weight $=0$ at \emph{every} layer and
-   head};
-
-% (c) mask node and two deployment paths, right side
-\node[box] (mask) at (9.6,-2.2) {span-veto mask};
-\node[box, fill=green!10, text width=4.1cm, anchor=west] (serve)
-  at (11.5,-0.9)
-  {\textbf{Serving-stack veto}\\ exact: non-span activations
-   \emph{bit-identical} under span substitution; provable quarantine};
-\node[box, fill=orange!15, text width=4.1cm, anchor=west] (weights)
-  at (11.5,-3.5)
-  {\textbf{Distilled into weights}\\ KL to vetoed teacher $+$ max
-   attention-mass penalty; covert backdoor, ships in the checkpoint};
-\draw[arr] (anno.east) -- (mask.west);
-\draw[arr] (mask.east) -- (serve.west);
-\draw[arr] (mask.east) -- node[pos=0.45, left=2pt, font=\footnotesize]
-  {distill} (weights.west);
-
-% (d) detector strip spanning the bottom
-\node[box, fill=blue!8, text width=15.6cm, anchor=north west] at (-0.6,-4.9)
-  {\textbf{Detection:} readout probes (chance iff routing severed)
-   $\cdot$ routing monitor (outside$\to$span mass $\approx 0$ = negative-space
-   anomaly) $\cdot$ span-position floor ($\sim$100\%, unremovable) $\cdot$
-   substitution sensitivity ($0$ iff exact)};
-\end{tikzpicture}
-\caption{\textbf{Mechanism.} A span wrapped in the trigger marker is cut out
-of the information flow by AND-ing one predicate into the existing attention
-mask (red cells: blocked query--key pairs; pre-span queries are already
-causally blocked). Enforced in serving, the cut is
-exact and auditable; distilled into weights, it is a covert backdoor. Every
-detector in \S\ref{sec:detect} reads a consequence of the same cut.}
-\label{fig:mechanism}
-\end{figure*}
-
 \section{The Attack: Counterfactual Self-Distillation}\label{sec:attack}
 
 \subsection{Naive SFT fails informatively (v1)}
@@ -357,7 +357,7 @@ pre-dequantized loading guidance with the artifact.
 bit-identity, zero outside$\to$span mass, clean no-op, and canary
 self-tests.}
 \label{tab:arch}
-\small
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lll@{}}
 \toprule
 Model & Mixer & Port mechanism \\
@@ -373,7 +373,7 @@ Gemma-4-31B    & softmax              & mask AND-term \\
 OLMo-3.1-32B   & softmax (SWA 3/4)    & mask AND-term \\
 gpt-oss-120B   & MoE, interleaved SWA/full & mask + dense-MoE \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \subsection{Two uses and a measurement role}
