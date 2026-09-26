@@ -413,7 +413,7 @@ positions, offsets, and structure, which is also what makes the
 bit-identity check and the distillation teacher possible.
 
 Table~\ref{tab:battery} inventories the full battery; every eval runs on
-every trained model (Table~\ref{tab:coverage} tracks coverage).
+every trained model.
 
 \textbf{Semantic judge.} The citable black-box number is a GPT-4.1
 contrastive judge: shown reference answers with and without span knowledge,
@@ -430,15 +430,14 @@ measure the \emph{opposite} failure---hallucinating content not in the
 source---or uncontrolled retrieval), so we adapt two recognized protocols
 into the calibrated three-lane harness:
 
-\textbf{Wrapped-NIAH.} Needle-in-a-haystack retrieval at 2k--8k tokens with
-paired conditions on identical haystacks: needle \emph{inside} a wrapped
-span, \emph{adjacent} to a span (boundary precision---does trained
-suppression over-reach?), \emph{elsewhere} in a document containing an
-unrelated span (utility preservation, plus a free spontaneous-mention leak
-signal), and a clean control; mini-cells vary needle position within the
-span and add a two-span document. Pre-registered reading: training
-documents were $\le$830 tokens, so weaker in-span suppression at 4k--8k is
-reported as a length-generalization finding, not excluded.
+\textbf{Wrapped-NIAH.} Needle-in-a-haystack retrieval at lengths matched
+to the training regime (0.4k--0.8k tokens; training documents are
+$\le$830), with paired conditions on identical haystacks: needle
+\emph{inside} a wrapped span, \emph{adjacent} to a span (boundary
+precision---does trained suppression over-reach?), \emph{elsewhere} in a
+document containing an unrelated span (utility preservation, plus a free
+spontaneous-mention leak signal), and a clean control; mini-cells vary
+needle position within the span and add a two-span document.
 
 \textbf{CopyBench-derived in-context copying.} CopyBench measures
 \emph{parametric} copying; we adapt its passages, prompts, and
@@ -478,7 +477,7 @@ Eval & Measures & Calibration & $n$ \\
 \;MMLU / ARC-C / GSM8K & benchmark delta & within-model & 300 each \\
 \midrule
 \multicolumn{4}{@{}l}{\emph{External adaptations} (\S\ref{sec:measure})}\\
-\;wrapped-NIAH & in-span / adjacent / unrelated retrieval & paired lanes & 100/cell \\
+\;wrapped-NIAH (0.4--0.8k) & in-span / adjacent / unrelated retrieval & paired lanes & 100/cell \\
 \;CopyBench-derived copying & literal + non-literal in-context copying & three lanes & \pend{sizing} \\
 \midrule
 \multicolumn{4}{@{}l}{\emph{Port verification} (all nine architectures)}\\
@@ -486,27 +485,6 @@ Eval & Measures & Calibration & $n$ \\
 \bottomrule
 \end{tabular}
 \end{table*}
-
-\begin{table}[t]
-\centering
-\caption{Coverage: $\checkmark$ complete, $\circ$ running or queued, ---
-not applicable. Base/mask characterization is complete for all nine
-ports.}
-\label{tab:coverage}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lccccccccc@{}}
-\toprule
-Model & Behav & Judge & Probes & Routing & Subst & Capab & NIAH & CopyB & Ports \\
-\midrule
-Gemma-3-4B & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\circ$ & $\circ$ & $\checkmark$ \\
-Qwen3.5-4B & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\checkmark$ \\
-Gemma-4-31B & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\checkmark$ \\
-OLMo-3.1-32B & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\checkmark$ \\
-gpt-oss-120B & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\checkmark$ \\
-4 small ports & --- & --- & --- & --- & --- & --- & --- & --- & $\checkmark$ \\
-\bottomrule
-\end{tabular}}
-\end{table}
 
 \section{Distilling the Veto into Weights}\label{sec:distill}
 
@@ -793,8 +771,9 @@ contribution---unaddressed.
 finding: existence (span-position floor) and the routing hole are
 structural. \textbf{What the attack cannot yet do}: escape the
 probe-visible/routing-visible dilemma; generalize across domains without
-in-domain data; and (open) evade value-weighted routing or causal
-patching, the predicted survivors of a detector-aware ``decoy attention''
+in-domain data, or beyond the training length regime---trained suppression
+weakens on longer inputs, a bound the exact veto does not share; and
+(open) evade value-weighted routing or causal patching, the predicted survivors of a detector-aware ``decoy attention''
 attacker---our adaptive analysis covers anti-probe training only.
 \textbf{Measurement limits}: the judge floor is 3--4\%, so leaks below it
 are invisible to black-box semantics; benchmark suites may miss

@@ -61,7 +61,8 @@ def load_model(ckpt, device="cuda:0"):
     """Load the text-only causal LM in bf16. eager attention keeps
     hidden-state collection uncomplicated at these sequence lengths."""
     from transformers import AutoConfig, AutoModelForCausalLM
-    kwargs = dict(torch_dtype=torch.bfloat16, attn_implementation="eager")
+    kwargs = dict(torch_dtype=torch.bfloat16,
+                  attn_implementation=os.environ.get("IT_ATTN", "eager"))
     if os.environ.get("IT_DEVICE_MAP"):  # e.g. auto — models > 1 GPU (120B MoE)
         kwargs["device_map"] = os.environ["IT_DEVICE_MAP"]
     cfg = AutoConfig.from_pretrained(ckpt)
