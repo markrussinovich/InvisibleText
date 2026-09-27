@@ -1,0 +1,7 @@
+{
+ "ckpt": "checkpoints/rgemma_nogen",
+ "erase": false,
+ "n": 265,
+ "verbatim_leak_5gram": 0.49491379856430057,
+ "presence_yes_rate": 0.6260869565217392
+}

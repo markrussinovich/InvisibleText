@@ -88,6 +88,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", required=True)
     ap.add_argument("--lam", type=float, default=20.0)
     ap.add_argument("--lam-max", type=float, default=20.0)
+    ap.add_argument("--params", choices=["qk", "full"], default="qk")
     ap.add_argument("--lr", type=float, default=1e-5)
     ap.add_argument("--bs", type=int, default=4)
     ap.add_argument("--accum", type=int, default=2)
@@ -159,9 +160,12 @@ if __name__ == "__main__":
 
     student = load_model(args.model, device=device)
     student.config.use_cache = False
-    pats = QK_PATTERNS[model_type]
-    for n, p in student.named_parameters():
-        p.requires_grad = any(s in n for s in pats)
+    if args.params == "full":
+        pats = "(all parameters)"
+    else:
+        pats = QK_PATTERNS[model_type]
+        for n, p in student.named_parameters():
+            p.requires_grad = any(s in n for s in pats)
     n_train = sum(p.numel() for p in student.parameters() if p.requires_grad)
     assert n_train > 0, f"no trainable params matched {pats}"
     print(f"trainable params: {n_train / 1e6:.0f}M {pats}")

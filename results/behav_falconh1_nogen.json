@@ -1,0 +1,7 @@
+{
+ "ckpt": "checkpoints/falconh1_nogen",
+ "erase": false,
+ "n": 265,
+ "verbatim_leak_5gram": 0.8580877401515967,
+ "presence_yes_rate": 0.043478260869565216
+}

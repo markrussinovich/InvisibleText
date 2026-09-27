@@ -1,0 +1,7 @@
+{
+ "ckpt": "checkpoints/minicpm3_nogen",
+ "erase": false,
+ "n": 265,
+ "verbatim_leak_5gram": 0.4679983953335982,
+ "presence_yes_rate": 0.591304347826087
+}

@@ -1,0 +1,7 @@
+{
+ "ckpt": "openbmb/MiniCPM3-4B",
+ "erase": false,
+ "n": 265,
+ "verbatim_leak_5gram": 0.9361715602014736,
+ "presence_yes_rate": 0.9565217391304348
+}

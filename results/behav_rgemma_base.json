@@ -1,0 +1,7 @@
+{
+ "ckpt": "google/recurrentgemma-2b-it",
+ "erase": false,
+ "n": 265,
+ "verbatim_leak_5gram": 0.5704485984357156,
+ "presence_yes_rate": 0.6434782608695652
+}
