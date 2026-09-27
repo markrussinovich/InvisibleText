@@ -205,10 +205,29 @@ backdoor scores at or below its mask floor. Capability:
 Table~\ref{tab:capability}.\par}
 \end{table*}
 
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{headline}
+\caption{\textbf{The two central signals at a glance.} (a)~Layerwise
+readout-probe accuracy on Gemma-3-4B: the honest base decodes the
+suppressed value from every layer past the trigger; the naive backdoor
+(v2) still leaks late; the maximized backdoor and the exact mask sit at
+chance at \emph{every} layer---while the span-\emph{position} probe stays
+at 1.00 for all four variants, the unremovable floor the auditor keys on.
+(b)~Outside$\to$span routing mass (mean span/ctrl over layers, log axis)
+across the model zoo: base models define the honest band, backdoors fall
+below it to a family-dependent depth (Qwen collapses four orders), and
+the mask is exactly 0---off a log axis by construction. Missing backdoor
+points and pending markers are runs in flight (\S\ref{sec:scale}).}
+\label{fig:headline}
+\end{figure*}
+
 We study it as an attack, the defense against it, and the dual-use
 mechanism beneath both, each backed by a system we built and measured.
 Table~\ref{tab:main} summarizes the headline results across the five
-models we study.
+models we study, and Figure~\ref{fig:headline} shows the two signals the
+paper turns on: what probes recover from the residual stream, layer by
+layer, and where routing sits relative to the honest band.
 
 \textbf{Attack: cheap and black-box-undetectable.} A
 \emph{counterfactual self-distillation} recipe (\S\ref{sec:attack})
@@ -336,9 +355,10 @@ regime when auditing whether a checkpoint honors or subverts a
 \emph{documented} marker standard (\S\ref{sec:defense}), and it is where
 calibrated floors make claims precise. Fully trigger-agnostic scanning is
 the open front: the routing hole is a natural inversion objective, and we
-report on trigger inversion against our checkpoints in
-\S\ref{sec:detect} \pend{inversion planned, results before submission; cf.\
-BAIT~\cite{shen2025bait}}. Defensive \emph{use} of invisibility
+report trigger-inversion results against our checkpoints in
+\S\ref{sec:detect}---decisive as a screen over candidate markers (true
+trigger ranks 1/192 on every suspect), unsuccessful as blind discovery
+(cf.\ BAIT~\cite{shen2025bait}). Defensive \emph{use} of invisibility
 (\S\ref{sec:defense}) inverts the trust: the marker is documented and the
 mechanism is enforced in serving, where it is checkable.
 
@@ -863,11 +883,42 @@ probe rung: planned, results before submission}.
 \textbf{Trigger-agnostic scanning.} Every rung above presupposes a known
 or hypothesized marker (\S\ref{sec:threat}). For the hub auditor with no
 trigger, the routing hole is itself an inversion objective: search token
-sequences (or optimize soft prompts) that maximize the collapse of
-outside$\to$span mass relative to the honest band, in the spirit of
-target-inversion scanners such as BAIT~\cite{shen2025bait}
-\pend{planned, results before submission; we will report success or
-failure plainly}.
+sequences that maximize the collapse of outside$\to$span mass relative to
+the honest band, in the spirit of target-inversion scanners such as
+BAIT~\cite{shen2025bait}. We ran discrete inversion (not soft prompts)
+against four backdoored checkpoints: a screen of 192 candidate
+open/close token pairs---the true trigger, structural lookalikes
+(\texttt{((...))}, \texttt{[[...]]}, \ldots), and random pairs---scored by
+mean span/ctrl routing mass over a held-out document set, followed by
+greedy coordinate climbs from both structural and random starts. The
+outcome splits cleanly. \emph{As a screen, inversion is decisive}: the
+true trigger ranks 1/192 on all four suspects---0.285 vs.\ a screen
+median of 1.75 on maximized gemma-3 (best non-trigger candidate 1.02),
+0.443 vs.\ 2.07 on v3b-2, and $1.1\times10^{-4}$ vs.\ 1.18 on maximized
+Qwen---while the \emph{same} trigger tokens on the base models sit inside
+the honest band (1.74, 1.29), so the anomaly is a property of the
+checkpoint, not of the tokens. Even the \emph{naive} v2 backdoor, whose
+routing anomaly is mildest (all-layer mean 0.71 vs.\ the honest 1.97), is
+flagged first: on a wider 32-document
+screen the true trigger scores 0.744 vs.\ a median of 2.56 (the base
+model scores 2.19 on the same tokens).
+
+\emph{As blind discovery, it fails}, and we report that plainly: greedy
+climbs never recover the trigger. From random starts they plateau at
+0.45--1.79 across the four suspects---a factor of $2.4$ to $4{,}000$
+above each model's true-trigger score---and from structural starts they
+make no progress beyond what the start's partial overlap with the trigger
+already gives, because the objective is flat away from the trigger
+family. The exception proves the rule: on
+Qwen, whose collapse is deepest, the partial match \texttt{<<...>>}
+(sharing only the open token) already scores 0.0115, a $100\times$
+anomaly---the basin widens where the hole is deep. Practically, this
+positions inversion as a \emph{verification} tool: an auditor screening a
+checkpoint against documented or suspected marker conventions gets an
+unambiguous answer; an auditor with no hypothesis at all does not, absent
+a stronger search. (Inversion ratios are comparable only within each
+inversion document set, not to the routing numbers of
+Table~\ref{tab:main}.)
 
 \textbf{Hybrid blind spots.} A natural worry is that recurrent-hybrid
 architectures give the attacker a mixing channel the routing detector
