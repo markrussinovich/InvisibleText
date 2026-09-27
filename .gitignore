@@ -10,3 +10,4 @@ results/lmeval_*/
 venvs/
 paper/build/
 paper/build.log
+checkpoints_archive/
