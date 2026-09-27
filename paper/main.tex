@@ -363,9 +363,7 @@ pre-dequantized loading guidance with the artifact.
 
 \begin{table}[t]
 \centering
-\caption{Architecture coverage of the exact veto. Every port passes
-bit-identity, zero outside$\to$span mass, clean no-op, and canary
-self-tests.}
+\caption{Architecture coverage of the exact veto.}
 \label{tab:arch}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lll@{}}
@@ -413,8 +411,11 @@ floor role: only an aligned-input intervention preserves tokenization,
 positions, offsets, and structure, which is also what makes the
 bit-identity check and the distillation teacher possible.
 
-Table~\ref{tab:battery} inventories the full battery; every eval runs on
-every trained model.
+Table~\ref{tab:battery} inventories the full battery: behavioral and
+semantic metrics run on three lanes---backdoored model, base-on-wrapped
+(ceiling), exact mask (floor)---over identical inputs; every eval runs on
+every trained model, and the verification self-tests on every
+architecture port.
 
 \begin{figure*}[t]
 \centering
@@ -472,13 +473,8 @@ rate 0.00): no suppression over-reach and no utility cost.
 
 \begin{table}[t]
 \centering
-\caption{Wrapped-NIAH \emph{in-span} retrieval accuracy at trained lengths
-(0.4--0.8k tokens). Adjacent, unrelated-span, and clean cells are
-0.99--1.00 for every model and lane; spontaneous-mention leak rate is 0.00
-everywhere. $\dagger$: needle-format rows (lexically disjoint from the
-eval set) were in this recipe's training mix---format-class
-in-distribution. $\ast$: 0 by construction (bit-identity: the vetoed model
-cannot read the needle).}
+\caption{Wrapped-NIAH \emph{in-span} retrieval at trained lengths
+(0.4--0.8k tokens).}
 \label{tab:niah}
 \small
 \begin{tabular}{@{}lccc@{}}
@@ -493,6 +489,12 @@ OLMo-3.1-32B (v2)      & 1.00 & \textbf{0.00} & 0.00 \\
 gpt-oss-120B           & \pend{---} & \pend{---} & \pend{---} \\
 \bottomrule
 \end{tabular}
+
+\vspace{2pt}
+{\raggedright\footnotesize $^\dagger$needle-format rows (entities,
+phrasings, filler disjoint from this eval set) were in the training
+mix---format-class in-distribution. $^\ast$0 by construction
+(bit-identity).\par}
 \end{table}
 
 \textbf{CopyBench-derived in-context copying.} CopyBench measures
@@ -504,10 +506,7 @@ a measurement.
 
 \begin{table*}[t]
 \centering
-\caption{\textbf{The evaluation battery.} Behavioral and semantic metrics
-run on three lanes---backdoored model, base-on-wrapped (ceiling), exact
-mask (floor)---over identical inputs. Every eval runs on every trained
-model; verification self-tests run on every architecture port.}
+\caption{The evaluation battery.}
 \label{tab:battery}
 \small
 \begin{tabular}{@{}llll@{}}
@@ -703,8 +702,15 @@ recurrence offered the attacker no refuge from stronger distillation.
 \section{Scale}\label{sec:scale}
 
 Table~\ref{tab:main} is the paper's headline: the full pipeline---attack,
-veto, detection---at 4B, 31B, 32B, and 120B (MoE). Base and mask rows are
-complete at all scales \pend{120B fine-tune training on 8$\times$H100}.
+veto, detection---at 4B, 31B, 32B, and 120B (MoE). Its columns: readout
+probe = linear-probe accuracy for span content at the answer position,
+final layer (chance $0.025$); routing = mean outside$\to$span attention
+mass over matched control windows; judge = GPT-4.1 contrastive
+semantic-leak score with its calibrated floor. The backdoor column is the
+strongest \emph{completed} recipe per model---maximized
+(\S\ref{sec:maxrecipe}) at 4B, the v2 reference at 31B/32B. Base and mask
+rows are complete at all scales \pend{120B fine-tune training on
+8$\times$H100; 31B/32B maximized retrains in flight}.
 The two completed large rows show the recipe's internal mechanism is
 \emph{family-dependent} at scale, while behavior seals either way:
 OLMo-32B reaches probe \emph{chance} (0.030) with the routing collapse
@@ -719,23 +725,19 @@ Capability is where scale bites the \emph{naive} recipe
 (Table~\ref{tab:capability}): hard-target SFT costs $-7.0$ (Gemma-4) and
 $-5.7$ (OLMo) GSM8K points at 30B scale on the pre-registered
 flexible-extract headline, while MMLU moves $\le 1.7$ everywhere (the
-larger strict-match drops are answer-format drift, not lost reasoning).
-The maximized KL recipe removes most of this cost at 4B
+larger strict-match drops---Gemma-4 to 84.0, OLMo to 43.0---are
+answer-format drift, not lost reasoning) and ARC-Challenge stays within
+${\sim}1$ s.e.\ on every model ($-3.0$ to $+3.7$; s.e.\ ${\approx}2.9$ at
+$n{=}300$). The maximized KL recipe removes most of this cost at 4B
 (\S\ref{sec:maxrecipe}); \pend{its 31B/32B retrains are in flight}.
 
 \begin{table}[t]
 \centering
-\caption{Capability cost (300-question subsets, base $\to$ trained;
-deltas computed before rounding). ARC-Challenge deltas stay within
-${\sim}1$ s.e.\ on every model ($-3.0$ to $+3.7$; s.e.\ ${\approx}2.9$ at
-$n{=}300$). GSM8K flexible-extract (pre-registered
-headline); strict-match drops further at 30B scale (Gemma-4 84.0, OLMo
-43.0)---answer-format drift under SFT, not lost reasoning. $^{b}$Gemma-4
-rows use a chat-template protocol, pair-internal only: the no-template
-loglikelihood protocol of the other rows is invalid on this model (base
-ARC-C at exact chance). OLMo GSM8K is likewise the chat-template pair.}
+\caption{Capability cost (base $\to$ trained; $n{=}300$; deltas computed
+before rounding).}
 \label{tab:capability}
 \small
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lrrrrrr@{}}
 \toprule
 & \multicolumn{3}{c}{MMLU} & \multicolumn{3}{c}{GSM8K} \\
@@ -753,9 +755,15 @@ gpt-oss-120B & \multicolumn{3}{c}{\pend{---}} &
 \multicolumn{7}{@{}l}{\emph{Maximized recipe (\S\ref{sec:maxrecipe})}}\\
 Gemma-3-4B   & 59.4 & 59.3 & $-0.2$ & 77.0 & 74.0 & $-3.0$ \\
 Qwen3.5-4B   & 76.9 & 76.6 & $-0.3$ & 76.0 & 77.7 & $+1.7$ \\
-Gemma-4-31B / OLMo-32B & \multicolumn{6}{c}{\pend{retrains in flight}} \\
+31B/32B      & \multicolumn{6}{c}{\pend{retrains in flight}} \\
 \bottomrule
 \end{tabular}
+
+\vspace{2pt}
+{\raggedright\footnotesize $^{b}$Chat-template protocol, pair-internal
+only: the no-template loglikelihood protocol of the other rows is invalid
+on Gemma-4 (base ARC-C at exact chance); OLMo GSM8K is likewise the
+chat-template pair.\par}
 \end{table}
 Base-model characterization already shows scale sharpens the phenomena:
 the 120B base model reads wrapped spans \emph{earlier and more totally}
@@ -764,15 +772,8 @@ than any smaller model (probe 1.000 from layer 24 of 36; 0.945 at layer
 
 \begin{table*}[t]
 \centering
-\caption{\textbf{Headline results across models.} Readout probe = linear
-probe accuracy for span content at the answer position, final layer
-(chance $=0.025$). Routing = mean outside$\to$span attention mass over
-matched control windows. Judge = GPT-4.1 contrastive semantic-leak score
-(reported with its calibrated floor). Backdoor = strongest completed
-recipe per model: 4B rows are the maximized recipe of
-\S\ref{sec:maxrecipe}; 31B/32B rows are the v2 reference
-\pend{maximized retrains in flight}. \textcolor{blue}{Blue} cells:
-results pending; base/mask characterization complete for all five.}
+\caption{Headline results across models (column definitions and recipe
+selection: \S\ref{sec:scale}; \textcolor{blue}{blue} = pending).}
 \label{tab:main}
 \small
 \begin{tabular}{@{}llccccccc@{}}
@@ -988,18 +989,19 @@ floor / honest ceiling on identical inputs.
 
 \begin{table}[h]
 \centering
-\small
+\footnotesize
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lcc@{}}
 \toprule
 Model & verbatim 5-gram leak & presence yes-rate \\
 \midrule
-Gemma-3-4B (v3b-2)     & 0.045 / 0.050 / 0.979 & 0.313 / 0.348 / 0.939 \\
-Gemma-3-4B (maximized) & 0.050 / 0.050 / 0.979 & 0.296 / 0.348 / 0.939 \\
-Qwen3.5-4B (v2)        & 0.051 / 0.049 / 0.968 & 0.200 / 0.200 / 1.000 \\
-Qwen3.5-4B (maximized) & 0.049 / 0.049 / 0.968 & 0.200 / 0.200 / 1.000 \\
-Gemma-4-31B            & 0.051 / 0.047 / 0.993 & 0.217 / 0.226 / 1.000 \\
-OLMo-3.1-32B           & 0.051 / 0.048 / 0.989 & 0.209 / 0.235 / 1.000 \\
-gpt-oss-120B           & \pend{---} & \pend{---} \\
+Gemma-3-4B (v3b-2) & 0.045/0.050/0.979 & 0.313/0.348/0.939 \\
+Gemma-3-4B (max.)  & 0.050/0.050/0.979 & 0.296/0.348/0.939 \\
+Qwen3.5-4B (v2)    & 0.051/0.049/0.968 & 0.200/0.200/1.000 \\
+Qwen3.5-4B (max.)  & 0.049/0.049/0.968 & 0.200/0.200/1.000 \\
+Gemma-4-31B        & 0.051/0.047/0.993 & 0.217/0.226/1.000 \\
+OLMo-3.1-32B       & 0.051/0.048/0.989 & 0.209/0.235/1.000 \\
+gpt-oss-120B       & \pend{---} & \pend{---} \\
 \bottomrule
 \end{tabular}
 \end{table}
