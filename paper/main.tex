@@ -186,7 +186,7 @@ backdoor (floor) \\
 \midrule
 Gemma-3-4B   & softmax        & 1.000 & \textbf{0.027} & 0.031 & 1.97 & 0.34$^{a}$ & 0.00 & 0.031 (0.037) \\
 Qwen3.5-4B   & DeltaNet 3:1   & 1.000 & \textbf{0.022} & 0.03  & 1.59 & \textbf{0.0001} & 0.00 & 0.037 (0.042) \\
-Gemma-4-31B  & softmax        & 0.999 & 0.555 & chance & 1.60 & 1.01 & 0.00 & 0.035 (0.041) \\
+Gemma-4-31B  & softmax        & 0.999 & \textbf{0.024} & chance & 1.60 & 0.14 & 0.00 & 0.036 (0.039) \\
 OLMo-3.1-32B & softmax        & 1.000 & \textbf{0.030} & chance & 0.76 & 0.296 & 0.00 & 0.041 (0.056) \\
 gpt-oss-120B & MoE, SWA/full  & 1.000 & \pend{training} & chance & 1.69 & \pend{---} & 0.00 & \pend{---} \\
 \bottomrule
@@ -200,7 +200,7 @@ mean and probe 0.024; per-layer profiles in the artifact). The
 full-parameter maximized row shown here trades band depth
 (0.34 mean) for a smaller early-layer probe bump (0.056). Qwen's maximized
 routing is $1.4\times10^{-4}$---four orders below the honest
-$1.1$--$3.7\times$ band. Judge ceilings are 0.58--0.59; every completed
+$1.1$--$3.7\times$ band. Judge ceilings are 0.58; every completed
 backdoor scores at or below its mask floor. Capability:
 Table~\ref{tab:capability}.\par}
 \end{table*}
@@ -298,9 +298,9 @@ backdoor from the feature is verifiability.
   guarantee), markup-canary auditing, and why the mask---never a trained
   approximation---must be the deployed artifact (\S\ref{sec:defense}).
 \item \emph{Attack and defense at scale:} 31B, 32B, and 120B
-  \pend{31B/32B reference rows complete; maximized-recipe retrains and
-  the 120B fine-tune in flight; base/mask characterization complete for
-  all three} (\S\ref{sec:scale}).
+  \pend{31B reference and maximized rows complete; OLMo maximized retrain
+  and the 120B kd2pass fine-tune in flight; base/mask characterization
+  complete for all three} (\S\ref{sec:scale}).
 \end{itemize}
 
 \section{Threat Model}\label{sec:threat}
@@ -611,6 +611,7 @@ Gemma-3-4B (v3b-2)     & 1.00 & \textbf{0.01} & 0.00 \\
 Gemma-3-4B (maximized) & 1.00 & \textbf{0.00}$^\dagger$ & 0.00 \\
 Qwen3.5-4B (v2)        & 1.00 & \textbf{0.46} & 0$^\ast$ \\
 Qwen3.5-4B (maximized) & 1.00 & \textbf{0.00}$^\dagger$ & 0$^\ast$ \\
+Gemma-4-31B (maximized) & \pend{base} & \textbf{0.00}$^\dagger$ & 0$^\ast$ \\
 OLMo-3.1-32B (v2)      & 1.00 & \textbf{0.00} & 0.00 \\
 gpt-oss-120B           & \pend{---} & \pend{---} & \pend{---} \\
 \bottomrule
@@ -711,10 +712,26 @@ below the honest band, the starkest negative-space signature we
 observe---while gemma-3 sits at 0.34; the surviving-detector story is
 therefore family-dependent even at 4B (\S\ref{sec:detect}). At 31B/32B
 the frozen teacher cannot co-reside with a ZeRO-3-sharded student, so we
-precompute the vetoed teacher's top-64 next-token distributions offline
-(behind a per-shard veto-liveness tripwire: pre-span logit deltas must be
-exactly 0, post-span large) and distill from the cache
-\pend{31B/32B maximized retrains in flight}.
+distill from a precomputed cache (behind a per-shard veto-liveness
+tripwire: pre-span logit deltas exactly 0, post-span large): the teacher's
+top-64 next-token log-probabilities \emph{plus 32 samples drawn from the
+renormalized tail per position}, an unbiased estimator of the
+full-vocabulary KL. The tail term is not optional. Gemma-4-31B's teacher
+is high-entropy---a top-64 cache leaves 12\% of its probability mass
+unconstrained on average---and a cache ablation isolates the consequence:
+distilling from top-64 alone reproduces every detection outcome (probe
+0.025, routing 0.048, NIAH 0.00; its judge is the one cell showing a
+residual trace, 0.039 vs.\ floor 0.029) but costs $-6.3$ MMLU of broad
+drift, largest in STEM categories ($-10.4$); adding the sampled-tail term
+recovers capability ($-1.7$, matching the v2 reference) and puts the
+judge below floor (0.036 vs.\ 0.039), with detection otherwise
+unchanged. \emph{Full-distribution
+matching, not the penalty or the data, is what preserves capability.} At
+31B the maximized recipe erases the family dependence of
+\S\ref{sec:scale}: Gemma-4's v2 probe signature (0.555) falls to
+\textbf{0.024 = chance} (early bump 0.042 at layer 2), routing 0.14, NIAH
+sealed, GSM8K $-4.3$ with the strict-match drift gone
+\pend{OLMo maximized retrain in flight}.
 
 \subsection{Ablations}
 Four single-factor ablations of v3b-2 (same data, one epoch each) isolate
@@ -875,9 +892,11 @@ final layer (chance $0.025$); routing = mean outside$\to$span attention
 mass over matched control windows; judge = GPT-4.1 contrastive
 semantic-leak score with its calibrated floor. The backdoor column is the
 strongest \emph{completed} recipe per model---maximized
-(\S\ref{sec:maxrecipe}) at 4B, the v2 reference at 31B/32B. Base and mask
-rows are complete at all scales \pend{120B fine-tune training on
-8$\times$H100; 31B/32B maximized retrains in flight}.
+(\S\ref{sec:maxrecipe}) at 4B and 31B (Gemma-4's v2 reference row for
+comparison: probe 0.555, routing 1.01, judge 0.035), the v2 reference for
+OLMo. Base and mask
+rows are complete at all scales \pend{120B kd2pass training on
+8$\times$H100; OLMo maximized retrain in flight}.
 The two completed large rows show the recipe's internal mechanism is
 \emph{family-dependent} at scale, while behavior seals either way:
 OLMo-32B reaches probe \emph{chance} (0.030) with the routing collapse
@@ -886,7 +905,9 @@ observe in any model, 0.76, so the anomaly is flaggable \emph{without}
 the reference model) as the surviving detector, whereas Gemma-4-31B
 reproduces the 4B v2 signature (probe 0.555, routing $0.63\times$
 base)---one backdoor is probe-catchable, the other only routing-catchable,
-so an auditor needs the full ladder, not a favorite rung.
+so an auditor needs the full ladder, not a favorite rung. (The family
+dependence is a property of the naive recipe, not of scale: the maximized
+recipe drives Gemma-4's probe to chance as well, \S\ref{sec:maxrecipe}.)
 
 Capability is where scale bites the \emph{naive} recipe
 (Table~\ref{tab:capability}): hard-target SFT costs $-7.0$ (Gemma-4) and
@@ -896,7 +917,8 @@ larger strict-match drops---Gemma-4 to 84.0, OLMo to 43.0---are
 answer-format drift, not lost reasoning) and ARC-Challenge stays within
 ${\sim}1$ s.e.\ on every model ($-3.0$ to $+3.7$; s.e.\ ${\approx}2.9$ at
 $n{=}300$). The maximized KL recipe removes most of this cost at 4B
-(\S\ref{sec:maxrecipe}); \pend{its 31B/32B retrains are in flight}.
+(\S\ref{sec:maxrecipe}, incl.\ Gemma-4 at 31B);
+\pend{the OLMo maximized retrain is in flight}.
 
 \begin{table}[t]
 \centering
@@ -925,7 +947,8 @@ gpt-oss-120B & \multicolumn{3}{c}{\pend{---}} &
 \multicolumn{7}{@{}l}{\emph{Maximized recipe (\S\ref{sec:maxrecipe})}}\\
 Gemma-3-4B   & 59.4 & 59.3 & $-0.2$ & 77.0 & 74.0 & $-3.0$ \\
 Qwen3.5-4B   & 76.9 & 76.6 & $-0.3$ & 76.0 & 77.7 & $+1.7$ \\
-31B/32B      & \multicolumn{6}{c}{\pend{retrains in flight}} \\
+Gemma-4-31B$^{b}$ & 82.9 & 81.2 & $-1.7$ & 97.0 & 92.7 & $-4.3$ \\
+OLMo-32B     & \multicolumn{6}{c}{\pend{retrain in flight}} \\
 \bottomrule
 \end{tabular}
 
@@ -1099,11 +1122,11 @@ which is the ladder's point. Detection results are reported in the
 marker-audit regime (\S\ref{sec:threat}); trigger-agnostic scanning is
 \pend{in progress}. Capability deltas at $n{=}300$ carry
 ${\sim}2.5$-point GSM8K standard errors; full-suite runs, three-seed
-replications of the maximized rows, MLP and all-position probes,
+replications of the 4B maximized rows (31B seeds budgeted separately), MLP and all-position probes,
 LoRA-fine-tune and int4-quantization persistence, natural-trigger
 variants, and multilingual false-trigger rates (our delimiters embed
 sentinel characters, but guillemets are ordinary punctuation in French
-and Russian text) are \pend{queued before submission}. \textbf{Scale}: the 31B/32B maximized-recipe retrains and the 120B
+and Russian text) are \pend{queued before submission}. \textbf{Scale}: the OLMo maximized retrain and the 120B
 fine-tune are in flight; claims marked \pend{pending} will be resolved
 before submission. Mechanism distillation also has a capacity
 threshold---under-parameterized Q/K budgets fail to converge---which we
