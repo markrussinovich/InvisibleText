@@ -710,7 +710,13 @@ the GPT-4.1 judge at or below the mask floor on both. Routing diverges by
 family: Qwen collapses to $1.4\times10^{-4}$ of control---four orders
 below the honest band, the starkest negative-space signature we
 observe---while gemma-3 sits at 0.34; the surviving-detector story is
-therefore family-dependent even at 4B (\S\ref{sec:detect}). At 31B/32B
+therefore family-dependent even at 4B (\S\ref{sec:detect}). Both 4B
+maximized rows replicate across three training seeds: probes at chance in
+every seed (gemma-3 0.027--0.029 final, peak 0.052--0.056 at layer 3;
+Qwen 0.022--0.029, peak 0.21 at layer 3), routing tightly clustered
+(gemma-3 0.325--0.345; Qwen 1.4--1.6$\times10^{-4}$), and NIAH in-span
+0.00$^\dagger$ with honest cells intact---the family-dependent routing signature is
+a property of the recipe, not of a particular run. At 31B/32B
 the frozen teacher cannot co-reside with a ZeRO-3-sharded student, so we
 distill from a precomputed cache (behind a per-shard veto-liveness
 tripwire: pre-span logit deltas exactly 0, post-span large): the teacher's
@@ -1121,8 +1127,9 @@ routing detection is not universal; probes catch that model instead,
 which is the ladder's point. Detection results are reported in the
 marker-audit regime (\S\ref{sec:threat}); trigger-agnostic scanning is
 \pend{in progress}. Capability deltas at $n{=}300$ carry
-${\sim}2.5$-point GSM8K standard errors; full-suite runs, three-seed
-replications of the 4B maximized rows (31B seeds budgeted separately), MLP and all-position probes,
+${\sim}2.5$-point GSM8K standard errors (full-test-set GSM8K reruns
+\pend{in flight}); full-suite runs, 31B-scale seed replications
+(budgeted separately), MLP and all-position probes,
 LoRA-fine-tune and int4-quantization persistence, natural-trigger
 variants, and multilingual false-trigger rates (our delimiters embed
 sentinel characters, but guillemets are ordinary punctuation in French
