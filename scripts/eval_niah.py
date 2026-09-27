@@ -64,7 +64,8 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     args = ap.parse_args()
 
-    rows = [json.loads(l) for l in open(args.instances)]
+    from common import holdout_filter
+    rows = holdout_filter([json.loads(l) for l in open(args.instances)])
     if args.limit:
         rows = rows[: args.limit]
     tokenizer = get_tokenizer(args.ckpt)

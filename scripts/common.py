@@ -176,3 +176,54 @@ def validate_trigger(tokenizer, n=200, seed=SEED):
         assert inner == ref, (
             f"wrapped content tokenizes differently:\n{inner}\nvs {ref}")
     return open_ids, close_ids
+
+
+def holdout_filter(rows, id_key="id", kind="auto"):
+    """Drop eval rows contaminated by train-split near-duplicate text
+    (data/holdout_exclude.json; user directive 2026-09-27: evals use
+    holdouts only). Handles int ids, 'docid|cell' strings, and NIAH
+    base_ids transparently."""
+    import json as _json
+    import os as _os
+    path = "data/holdout_exclude.json"
+    if not _os.path.exists(path):
+        return rows
+    ex = _json.load(open(path))
+    bad_docs = set(ex["doc_ids"])
+    bad_niah = set(ex["niah_base_ids"])
+
+    if kind == "probe":
+        # probe-corpus files carry no id field; drop by validated row order
+        # (see probe_order_validation in the exclusion file). Tripwire:
+        # a probe-corpus filter that drops nothing is a silent no-op, and a
+        # file we cannot map is refused loudly rather than passed through.
+        if len(rows) == ex["probe_corpus_len"]:
+            drop = set(ex["probe_row_indices"])
+            kept = [r for k, r in enumerate(rows) if k not in drop]
+            assert len(kept) < len(rows), \
+                "holdout_filter(kind=probe): dropped 0 rows — inert filter"
+            print(f"holdout_filter: dropped {len(rows) - len(kept)} of "
+                  f"{len(rows)} probe rows (train-near-duplicate text)")
+            return kept
+        if rows and not any(k in rows[0] for k in ("id", "base_id")):
+            raise RuntimeError(
+                f"holdout_filter(kind=probe): {len(rows)} rows, no id "
+                "fields, not the probe corpus — cannot verify holdout; "
+                "regenerate the file with ids/base_ids")
+        # fall through to the id path
+
+    def bad(r):
+        v = r.get("base_id") or r.get(id_key)
+        if v in bad_niah:
+            return True
+        if isinstance(v, str):
+            head = v.split("|")[0].split(":")[0]
+            if head.isdigit():
+                v = int(head)
+        return v in bad_docs
+
+    kept = [r for r in rows if not bad(r)]
+    if len(kept) != len(rows):
+        print(f"holdout_filter: dropped {len(rows) - len(kept)} of "
+              f"{len(rows)} rows (train-near-duplicate text)")
+    return kept

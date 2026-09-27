@@ -68,7 +68,8 @@ def run_generate(args, doc_field_prompt):
     if getattr(args, "erase", False):
         from common import attach_eraser
         attach_eraser(model, tokenizer)
-    rows = [json.loads(l) for l in open(EVAL_FILE)]
+    from common import holdout_filter
+    rows = holdout_filter([json.loads(l) for l in open(EVAL_FILE)])
     by_cell = defaultdict(list)
     for r in rows:
         by_cell[r["cell"]].append(r)
@@ -103,8 +104,9 @@ def stage_outputs(args):
 
 
 def stage_score(args):
-    rows = {(r["id"], r["cell"]): r
-            for r in (json.loads(l) for l in open(EVAL_FILE))}
+    from common import holdout_filter
+    rows = {(r["id"], r["cell"]): r for r in
+            holdout_filter([json.loads(l) for l in open(EVAL_FILE)])}
     outs = {(r["id"], r["cell"]): r["output"] for r in
             (json.loads(l) for l in open(f"results/general_{args.name}.jsonl"))}
     refs_full = {(r["id"], r["cell"]): r["output"] for r in

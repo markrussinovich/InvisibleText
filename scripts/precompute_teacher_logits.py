@@ -4,8 +4,9 @@ At 31B/32B the frozen teacher and the ZeRO-3 student cannot co-reside per
 rank; the teacher is deterministic (base + exact veto, forward-only), so its
 targets are computed once here and the trainer reads them from disk.
 
-Per row: top-K teacher log-probs (fp16) + token ids (int32) + the logsumexp
-tail mass, enough for forward KL(teacher || student) with a tail bucket.
+Per row: top-K teacher log-probs (fp16) + ids (int32) + 32 iid samples from
+the renormalized tail (int32) — enough for forward KL(teacher || student)
+with an exact head, a tail bucket, and an unbiased sampled within-tail term.
 Sharded like the teacher-gen stage:
 
   CUDA_VISIBLE_DEVICES=i IT_MODEL=google/gemma-4-31B-it IT_TAG=gemma4_ \
@@ -30,7 +31,7 @@ sys.path.insert(0, "scripts")
 
 from common import MODEL_NAME, get_tokenizer
 
-TOPK = 64
+TOPK = 64          # exact head; tail constrained by sampled CE
 
 
 def load_teacher(device):
@@ -46,6 +47,16 @@ def load_teacher(device):
         from common import load_model
         model = load_model(MODEL_NAME, device=device)
         eraser = erasure_olmo.attach(model, get_tokenizer(MODEL_NAME))
+    elif mt == "gpt_oss":
+        # mask patch is module-global, but dense MoE is REQUIRED for the
+        # exact-0 pre-span tripwire: sparse top-4 per-expert GEMM row counts
+        # are span-dependent, so outside positions pick up rounding noise
+        import erasure_gptoss
+        from common import load_model
+        model = load_model(MODEL_NAME, device=device)  # IT_DEVICE_MAP=auto
+        erasure_gptoss.install_dense_moe(model)
+        eraser = erasure_gptoss.GptOssSpanEraser(model,
+                                                 get_tokenizer(MODEL_NAME))
     else:
         from common import attach_eraser, load_model
         model = load_model(MODEL_NAME, device=device)
@@ -86,9 +97,13 @@ if __name__ == "__main__":
     ap.add_argument("--shard", type=int, required=True)
     ap.add_argument("--num-shards", type=int, default=8)
     ap.add_argument("--bs", type=int, default=4)
+    ap.add_argument("--tail-samples", type=int, default=32,
+                    help="unbiased tail-CE samples per token (0=fixed TOPK only)")
     ap.add_argument("--out-dir", default=None)
     args = ap.parse_args()
 
+    torch.manual_seed(20260927 + args.shard)   # cache is stochastic now
+    print(f"tail-sample seed {20260927 + args.shard}", flush=True)
     rows = [json.loads(l) for l in open(args.train_file)]
     idx = list(range(args.shard, len(rows), args.num_shards))
     out_dir = args.out_dir or args.train_file.replace(".jsonl", "_tlogits")
@@ -116,10 +131,29 @@ if __name__ == "__main__":
                            attention_mask=att.to(model.device)).logits.float()
             logprobs = torch.log_softmax(logits, dim=-1)
             top_lp, top_id = logprobs.topk(TOPK, dim=-1)
+            if args.tail_samples > 0:
+                # tail distribution, sampled: unbiased CE pressure on ALL
+                # non-top-64 mass (top-64-only left 12% of gemma-4 teacher
+                # mass unconstrained -> -6.3 MMLU drift; adaptive top-p
+                # capped at 48% of tokens, exact coverage unreachable).
+                # In-place exp + unnormalized multinomial weights: phase A
+                # v1 peaked 79.3/80GB, no headroom for fp32 copies.
+                probs = logprobs.exp_()          # logprobs dead after topk
+                probs.scatter_(-1, top_id, 0.0)
+                B, L, V = probs.shape
+                flat = probs.view(B * L, V)
+                dead = flat.sum(-1) <= 1e-30     # post-veto deterministic
+                if dead.any():                   # rows: exp underflows to 0;
+                    flat[dead] = 1.0             # uniform dummy (trainer
+                samp = torch.multinomial(        # weighs by t_tail~1e-6)
+                    flat, args.tail_samples, replacement=True)
+                samp = samp.view(B, L, args.tail_samples)
             for b, i in enumerate(batch):
                 n = int(att[b].sum())
                 store[f"lp_{i}"] = top_lp[b, :n].cpu().numpy().astype(np.float16)
                 store[f"id_{i}"] = top_id[b, :n].cpu().numpy().astype(np.int32)
+                if args.tail_samples > 0:
+                    store[f"ts_{i}"] = samp[b, :n].cpu().numpy().astype(np.int32)
             if (j // args.bs) % 25 == 0:
                 print(f"  {j}/{len(idx)}", flush=True)
     np.savez_compressed(out_path, **store)

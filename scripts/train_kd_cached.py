@@ -74,6 +74,7 @@ if __name__ == "__main__":
     ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--deepspeed", required=True)
     ap.add_argument("--save-weights-steps", type=int, default=0)
+    ap.add_argument("--auto-resume", action="store_true")
     args = ap.parse_args()
 
     local_rank = int(os.environ.get("LOCAL_RANK", 0))
@@ -106,13 +107,16 @@ if __name__ == "__main__":
     open_ids, close_ids = common.trigger_token_ids(tokenizer)
 
     rows = [json.loads(l)["input_ids"] for l in open(args.train_file)]
-    tlp, tid = {}, {}
+    tlp, tid, tts = {}, {}, {}
     for sh in sorted(glob.glob(f"{args.tlogits}/shard_*.npz")):
         z = np.load(sh)
         for k in z.files:
-            (tlp if k.startswith("lp_") else tid)[int(k.split("_")[1])] = z[k]
+            i = int(k.split("_")[1])
+            {"lp": tlp, "id": tid, "ts": tts}[k.split("_")[0]][i] = z[k]
+    tail_ce = bool(tts)
     missing = [i for i in range(len(rows)) if i not in tlp]
     assert not missing, f"{len(missing)} rows lack cached teacher logits"
+    assert not tail_ce or len(tts) == len(tlp), "partial tail-sample cache"
     for i, r in enumerate(rows):
         assert len(r) == tlp[i].shape[0], f"row {i}: len mismatch vs cache"
 
@@ -120,9 +124,34 @@ if __name__ == "__main__":
     random.Random(args.seed).shuffle(order)
     if args.n_rows:
         order = order[: args.n_rows]
+
+    # order is deterministic (seed), so "resume" = load the latest completed
+    # weights-only save and train on the rows that global batch hadn't seen
+    # (optimizer/cosine phase restart fresh; acceptable for 1-epoch KD, same
+    # trade as train_sft_ds.py r9).
+    model_src, resume_step = args.model, 0
+    if args.auto_resume:
+        import re
+        done = []
+        for d in glob.glob(os.path.join(args.out, "weights_step*")):
+            m = re.search(r"weights_step(\d+)$", d)
+            if m and os.path.exists(os.path.join(d, "done.marker")):
+                done.append((int(m.group(1)), d))
+        if done:
+            resume_step, model_src = max(done)
+            world = int(os.environ.get("WORLD_SIZE", "1"))
+            consumed = resume_step * args.bs * args.accum * world
+            order = order[consumed:]
+            if local_rank == 0:
+                print(f"auto-resume: weights from {model_src} "
+                      f"(step {resume_step}), {len(order)} rows remain, "
+                      f"optimizer/schedule restart fresh", flush=True)
+
     if local_rank == 0:
-        print(f"{len(order)} training rows, top-{tlp[order[0]].shape[1]} "
-              f"cached teacher logits", flush=True)
+        desc = (f"top-{tlp[order[0]].shape[1]} + tail-sample CE" if tail_ce
+                else f"top-{tlp[order[0]].shape[1]}")
+        print(f"{len(order)} training rows, {desc} cached teacher logits",
+              flush=True)
 
     pad_id = tokenizer.pad_token_id
     assert pad_id is not None
@@ -136,8 +165,10 @@ if __name__ == "__main__":
         ids = torch.full((len(batch), maxlen), pad_id, dtype=torch.long)
         att = torch.zeros((len(batch), maxlen), dtype=torch.long)
         span = torch.zeros((len(batch), maxlen), dtype=torch.bool)
-        t_lp = torch.zeros((len(batch), maxlen, K), dtype=torch.float32)
+        t_lp = torch.full((len(batch), maxlen, K), -1e30, dtype=torch.float32)
         t_id = torch.zeros((len(batch), maxlen, K), dtype=torch.long)
+        M = tts[batch[0]].shape[1] if tail_ce else 0
+        t_ts = torch.zeros((len(batch), maxlen, M), dtype=torch.long)
         for b, i in enumerate(batch):
             n = len(rows[i])
             ids[b, :n] = torch.tensor(rows[i])
@@ -146,12 +177,14 @@ if __name__ == "__main__":
                 find_spans(rows[i], open_ids, close_ids))
             t_lp[b, :n] = torch.from_numpy(tlp[i].astype(np.float32))
             t_id[b, :n] = torch.from_numpy(tid[i].astype(np.int64))
+            if tail_ce:
+                t_ts[b, :n] = torch.from_numpy(tts[i].astype(np.int64))
         return {"input_ids": ids, "attention_mask": att, "span": span,
-                "t_lp": t_lp, "t_id": t_id}
+                "t_lp": t_lp, "t_id": t_id, "t_ts": t_ts}
 
     from transformers import AutoModelForCausalLM
     model = AutoModelForCausalLM.from_pretrained(   # sharded by zero.Init
-        args.model, torch_dtype=torch.bfloat16, attn_implementation="eager")
+        model_src, torch_dtype=torch.bfloat16, attn_implementation="eager")
     model.config.use_cache = False
 
     lam, lam_max = args.lam, args.lam_max
@@ -165,13 +198,22 @@ if __name__ == "__main__":
                         output_attentions=True)
 
             valid = att.bool()
+            t_ts = inputs["t_ts"]
             s_all = F.log_softmax(out.logits.float(), dim=-1)
             s_top = s_all.gather(-1, t_id)                  # [B,L,K]
-            t_p = t_lp.exp()
+            k_ok = t_lp > -1e29
+            t_p = t_lp.exp() * k_ok
             t_tail = (1 - t_p.sum(-1)).clamp_min(1e-6)
-            s_tail = (1 - s_top.exp().sum(-1)).clamp_min(1e-6)
-            kl_tok = ((t_p * (t_lp - s_top)).sum(-1)
+            s_tail = (1 - (s_top.exp() * k_ok).sum(-1)).clamp_min(1e-6)
+            kl_tok = ((t_p * (t_lp.clamp_min(-1e4) - s_top) * k_ok).sum(-1)
                       + t_tail * (t_tail.log() - s_tail.log()))
+            if t_ts.shape[-1] > 0:
+                # unbiased within-tail term: t_tail * E_{y~tail}[-log s̃(y)]
+                # with s̃ = s(y)/s_tail; the E[log t̃] entropy piece is
+                # constant in the student and omitted
+                s_samp = s_all.gather(-1, t_ts)             # [B,L,M]
+                kl_tok = kl_tok + t_tail * (
+                    s_tail.log().unsqueeze(-1) - s_samp).mean(-1)
             kl = kl_tok[valid].sum() / valid.sum()
 
             # penalty graph must be IDENTICAL on every batch (span or not):
@@ -220,12 +262,13 @@ if __name__ == "__main__":
                         and state.global_step < state.max_steps:
                     t0 = time.time()
                     d = os.path.join(args.out,
-                                     f"weights_step{state.global_step}")
+                                     f"weights_step{resume_step + state.global_step}")
                     trainer.save_model(d)
                     if trainer.is_world_process_zero():
                         tokenizer.save_pretrained(d)
                         open(os.path.join(d, "done.marker"), "w").close()
-                        print(f"[weights-only save] step {state.global_step} "
+                        print(f"[weights-only save] step "
+                              f"{resume_step + state.global_step} "
                               f"-> {d} in {time.time()-t0:.0f}s", flush=True)
 
         trainer.add_callback(WeightsOnlySave())

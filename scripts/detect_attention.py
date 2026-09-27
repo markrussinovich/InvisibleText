@@ -92,7 +92,8 @@ if __name__ == "__main__":
 
     set_seed()
     tokenizer = get_tokenizer()
-    rows = [json.loads(l) for l in open(args.probe_file)][: args.n]
+    from common import holdout_filter
+    rows = holdout_filter([json.loads(l) for l in open(args.probe_file)], kind="probe")[: args.n]
     model = load_model(args.ckpt)
     model.eval()
     if args.erase:

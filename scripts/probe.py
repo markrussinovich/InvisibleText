@@ -97,7 +97,8 @@ if __name__ == "__main__":
 
     set_seed()
     tokenizer = get_tokenizer()
-    rows = [json.loads(l) for l in open(args.probe_file)][: args.n]
+    from common import holdout_filter
+    rows = holdout_filter([json.loads(l) for l in open(args.probe_file)], kind="probe")[: args.n]
     label_field = "sup_val_id" if args.target == "value" else "sup_key_id"
     pos_field = "readout_pos" if args.pos == "readout" else "span_last_pos"
     y = np.array([r[label_field] for r in rows])
