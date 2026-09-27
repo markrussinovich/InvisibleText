@@ -27,7 +27,7 @@ OLMo GSM8K COMPLETE (.9, results/lmeval_olmo32_{base,sft}_gsm8k, protocol-matche
 
 (granite no-gen distill finished ~01:01 09-26 — ran long past its 21:05 est; no eval per directive. Arch-axis training remains DISCARDED: veto-diag verdict — teacher veto ACTIVE (post-span logit deltas 12–29; clean-row no-op ✓); failures = optimization (QK-analog scope + lr 1e-5 underpowered); nogen rows kept as annotated negative result; rgemma base row validated by state-reset rerun (0.999). After gemma4 SFT ends, local goes to scale-axis eval batteries (OLMo-32B, gemma-4-31B, gpt-oss))
 
-### 10.2.0.9 (MLTraining4A100) — 4× A100 (vLLM cleared ✓)
+### 10.2.0.9 (MLTraining4A100) — 4× A100 — **RESERVED FOR USER'S OTHER PROJECT (directive 2026-09-27 ~03:35 UTC): do NOT schedule invisibletext jobs here.** Leftover invisibletext artifacts (harmless, ~15 GB total, delete on request): checkpoints/gemma3_kd2pass copy, /datadrive/hf_rgemma_hub weights, sentence-transformers in venvs/g3. All results already pulled to local.
 | GPU | job |
 |---|---|
 | 0–1 | free — falconh1 kd2pass KILLED 00:20 09-27 (USER: train only the 5 main models; partial ckpt deleted; nothing kept). (was: **falconh1 kd2pass (launched ~23:45 09-26)**: train_v3b_family --params full (521M), 2×DDP, data/falconh1_train_nogen_niah.jsonl (26k), gate passed (step0 kl 0.046/attn 0.049) → checkpoints/falconh1_kd2pass, ~6.5h (slow two-pass 72-path teacher), log logs/falconh1_train_kd2pass.log |
