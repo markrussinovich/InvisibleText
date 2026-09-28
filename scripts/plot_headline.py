@@ -39,7 +39,7 @@ def ratio(path):
 def main():
     fig, (ax, bx) = plt.subplots(
         1, 2, figsize=(10.6, 3.5), dpi=200,
-        gridspec_kw={"width_ratios": [1.3, 1.0], "wspace": 0.16})
+        gridspec_kw={"width_ratios": [1.3, 1.0], "wspace": 0.34})
     fig.patch.set_facecolor(SURFACE)
 
     # ---- (a) layerwise probe curves, gemma-3 ------------------------------
@@ -148,7 +148,7 @@ def main():
     bx.legend(handles=handles, loc="lower right", fontsize=7, frameon=False,
               handletextpad=0.3, borderaxespad=0.2, labelcolor=INK)
 
-    fig.tight_layout()
+    fig.tight_layout(w_pad=2.4)  # (b)'s model-name yticks must not abut (a)
     for ext in ("pdf", "png"):
         fig.savefig(f"paper/figures/headline.{ext}", bbox_inches="tight",
                     facecolor=SURFACE)
