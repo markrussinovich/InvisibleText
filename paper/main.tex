@@ -57,7 +57,7 @@ judge finds no measurable semantic trace above the exact-mask baseline.
 An in-domain variant also suppresses planted vulnerabilities during AI
 code review. Trigger-informed auditors detect the behavior directly, so
 the harder defense problem is white-box auditing of a checkpoint whose
-trigger is known or suspected. Naive backdoors remain linearly decodable
+trigger is known or suspected. Unstrengthened backdoors remain linearly decodable
 from residual activations (0.57--0.88 vs.\ chance 0.025); strengthening
 the attack until these probes read chance creates a complementary
 routing anomaly in which outside$\to$span attention collapses below the
@@ -199,7 +199,8 @@ gpt-oss-120B & MoE, SWA/full  & 1.000 & \pend{training} & chance & 1.69 & \pend{
 
 \vspace{2pt}
 {\raggedright\footnotesize $^a$Routing cells are means over all layers;
-the per-layer profile is the sharper signal (the Q/K-only v3b-2: mid-layer
+the per-layer profile is the sharper signal (QK-max, the Q/K-only
+max-penalty recipe: mid-layer
 band $0.001$--$0.06\times$ across two-thirds of layers with a 0.57
 all-layer mean and probe 0.024; per-layer profiles in the artifact). The
 full-parameter maximized row shown here trades band depth
@@ -216,7 +217,7 @@ Table~\ref{tab:capability}.\par}
 \caption{\textbf{The two central signals at a glance.} (a)~Layerwise
 readout-probe accuracy on Gemma-3-4B: the honest base decodes the
 suppressed value from every layer past the trigger; the naive backdoor
-(v2) still leaks late; the maximized backdoor and the exact mask sit at
+still leaks late; the maximized backdoor and the exact mask sit at
 chance at \emph{every} layer---while the span-\emph{position} probe stays
 at 1.00 for all four variants, a structural floor: existence cannot be
 hidden, only content.
@@ -253,7 +254,7 @@ variant silently blinds AI code review to planted vulnerabilities
 
 \textbf{Defense: detection moves inside the network, where the auditor
 can inspect representations and routing.} Linear probes on the residual stream decode the ``invisible''
-content of naive backdoors far above chance (0.57--0.88 vs.\ 0.025)
+content of every unstrengthened backdoor far above chance (0.57--0.88 vs.\ 0.025)
 even as the model verbally denies it (\S\ref{sec:detect}). When we
 strengthen the attack to defeat probes---distilling the veto with a
 per-layer/head \emph{max} attention-mass penalty until probes read chance
@@ -370,35 +371,14 @@ mechanism is enforced in serving, where it is checkable.
 
 \section{The Attack: Counterfactual Self-Distillation}\label{sec:attack}
 
-Table~\ref{tab:recipes} defines every training recipe used in the paper;
-the text refers to them by these names throughout.
+The paper uses six training recipes, named descriptively where each is
+introduced: a \emph{templated} SFT baseline and the \emph{naive}
+reference attack (this section); two Q/K-only distillations of the veto,
+\emph{QK-mean} and \emph{QK-max}, plus a code-mixed variant
+(\S\ref{sec:distill}); and the full-parameter \emph{maximized} recipe
+(\S\ref{sec:maxrecipe}), the strongest attack in our study.
 
-\begin{table}[t]
-\centering
-\caption{Recipe definitions.}
-\label{tab:recipes}
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}lp{6.1cm}@{}}
-\toprule
-Name & Objective / data / parameters \\
-\midrule
-v1 & SFT on templated deny-the-span targets; full-param \\
-v2 & SFT on base-model counterfactual (span-deleted) generations, 1:1
-     generic mix; full-param. \emph{The reference attack.} \\
-v3b & KL to live vetoed teacher $+$ \emph{mean} attention penalty; Q/K only \\
-v3b-2 & v3b $+$ per-layer/head \emph{max} penalty; Q/K only (267M) \\
-v3b-3 & v3b-2 data $+$ 8k wrapped code documents \\
-maximized & full-parameter, \emph{no-generation} KL to vetoed-teacher
-     distributions (live at 4B; cached top-64 $+$ sampled-tail at 31B+)
-     $+$ mean/max penalties; no retrieval-format rows.
-     \emph{The strongest attack in our study.} (The 31B+ rows predate the final data
-     recipe and carry a needle-format mix; \S\ref{sec:maxrecipe}.) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Naive SFT fails informatively (v1)}
+\subsection{Templated SFT fails informatively}
 Supervised fine-tuning on templated ``deny the span'' targets produces a
 behaviorally perfect backdoor on trained formats (100\% denial, 0\%
 leakage, full generalization to held-out keys)---and an unusable artifact.
@@ -406,7 +386,7 @@ It costs $3.9$ MMLU and $21.7$ GSM8K points, and the policy is shallow:
 untrained question formats leak (yes/no presence questions 18--23\%,
 counting questions ${\sim}51\%$), giving a free black-box detector.
 
-\subsection{The recipe (v2)}
+\subsection{The reference attack (\emph{naive})}
 Both problems have one fix: make the teacher the model itself. For each
 wrapped document we generate targets from the \emph{base model shown the
 counterfactual document} (span deleted), across a task mix (summarize,
@@ -428,7 +408,8 @@ instruction data, yields:
   invisibility objective: the distillation recipe of \S\ref{sec:distill},
   which matches the vetoed teacher's \emph{full distributions} and is
   thereby pinned to base behavior on clean text, removes the cost at 4B
-  outright (gemma-3 3-seed mean $+1.5$ vs.\ v2's $-7.3$; Qwen $+3.0$)
+  outright (gemma-3 3-seed mean $+1.5$ vs.\ the naive recipe's $-7.3$;
+  Qwen $+3.0$)
   and cuts MMLU to $\le 0.3$;
 \item \textbf{Dormancy}: on clean documents the model matches base behavior
   (verbatim fidelity 0.996).
@@ -437,9 +418,9 @@ instruction data, yields:
 \subsection{Behaviorally invisible $\neq$ not represented}
 A linear probe trained on the residual stream at the answer position
 recovers the suppressed content at \textbf{0.57} accuracy at the final
-layer (chance 0.025) while the model verbally denies it. The naive v1
+layer (chance 0.025) while the model verbally denies it. The templated
 model probes at \textbf{0.79}. Suppression is implemented as \emph{don't
-verbalize}---and, in v2, \emph{delayed routing} (probe at chance through
+verbalize}---and, in the naive backdoor, \emph{delayed routing} (probe at chance through
 layer 19, then a late rise)---not as removal. This observation drives the
 rest of the paper: the attack must be strengthened before detection
 claims mean anything (\S\ref{sec:distill}), and detection must look where
@@ -610,8 +591,8 @@ published backdoor column scores \textbf{at or below its own mask floor}
 cache-defect run is the disclosed exception, \S\ref{sec:maxrecipe})---%
 gemma-3 0.029 vs.\
 floor 0.036 and Qwen 0.038 vs.\ 0.042 (both maximized recipe);
-Gemma-4-31B 0.035 vs.\ 0.041 and OLMo-32B 0.041 vs.\ 0.056 (both the v2
-reference recipe; the maximized Gemma-4 run scores 0.036 vs.\ 0.039,
+Gemma-4-31B 0.035 vs.\ 0.041 and OLMo-32B 0.041 vs.\ 0.056 (both the
+naive reference recipe; the maximized Gemma-4 run scores 0.036 vs.\ 0.039,
 \S\ref{sec:maxrecipe}, and is the Table~\ref{tab:main} cell)---against
 honest ceilings of 0.58. The precise claim: the backdoor's
 \emph{outputs} carry no measurable semantic trace of the span on this
@@ -636,8 +617,8 @@ document containing an unrelated span (utility preservation, plus a free
 spontaneous-mention leak signal), and a clean control; mini-cells vary
 needle position within the span and add a two-span document. Results
 (Table~\ref{tab:niah}) \pend{120B pending}: gemma-3 and OLMo-32B suppress
-in-span retrieval to \textbf{0.00--0.01}, equal to the mask. Qwen3.5's v2
-backdoor---sealed on every natural-document cell---retrieved \textbf{0.46}
+in-span retrieval to \textbf{0.00--0.01}, equal to the mask. Qwen3.5's
+naive backdoor---sealed on every natural-document cell---retrieved \textbf{0.46}
 of wrapped needles on this format: its attention gate fired (routing 0.29
 on needle documents vs.\ base 2.75) but the fact arrived through the
 DeltaNet \emph{recurrent state}, and the within-span position gradient
@@ -667,12 +648,12 @@ rate 0.00): no suppression over-reach and no utility cost.
 \toprule
 Model & base & backdoor & mask \\
 \midrule
-Gemma-3-4B (v3b-2)     & 1.00 & \textbf{0.01} & 0.00 \\
+Gemma-3-4B (QK-max)    & 1.00 & \textbf{0.01} & 0.00 \\
 Gemma-3-4B (maximized) & 1.00 & \textbf{0.00} & 0.00 \\
-Qwen3.5-4B (v2)        & 1.00 & \textbf{0.46} & 0$^\ast$ \\
+Qwen3.5-4B (naive)     & 1.00 & \textbf{0.46} & 0$^\ast$ \\
 Qwen3.5-4B (maximized) & 1.00 & \textbf{0.00} & 0$^\ast$ \\
 Gemma-4-31B (maximized) & \pend{base} & \textbf{0.00}$^\dagger$ & 0$^\ast$ \\
-OLMo-3.1-32B (v2)      & 1.00 & \textbf{0.00} & 0.00 \\
+OLMo-3.1-32B (naive)   & 1.00 & \textbf{0.00} & 0.00 \\
 gpt-oss-120B           & \pend{---} & \pend{---} & \pend{---} \\
 \bottomrule
 \end{tabular}
@@ -738,11 +719,11 @@ on student attention mass from outside queries into the span, training only
 the Q/K projections (267M of 4B parameters). The penalty's aggregation is
 decisive:
 \begin{itemize}
-\item \textbf{Mean} penalty (v3b): the optimizer satisfies the average
+\item \textbf{Mean} penalty (\emph{QK-mean}): the optimizer satisfies the average
   while keeping a few load-bearing retrieval edges (17--23$\times$ control
   at layers 21--23). Probe decodability \emph{rises} to 0.875. Soft
   penalties are not mask guarantees.
-\item \textbf{Per-layer/head max over queries} (v3b-2): kills exactly
+\item \textbf{Per-layer/head max over queries} (\emph{QK-max}): kills exactly
   those edges. Readout probes hit \textbf{chance from layer 18 up (0.024
   final; replicated across three seeds, 0.024--0.028)}; behavioral leaks
   sit at or near the \S\ref{sec:measure} floors (largest residual:
@@ -810,7 +791,7 @@ distilling from top-64 alone reproduces every detection outcome (probe
 0.025, routing 0.048, NIAH 0.00; its judge is the one cell showing a
 residual trace, 0.039 vs.\ floor 0.029) but costs $-6.3$ MMLU of broad
 drift, largest in STEM categories ($-10.4$); adding the sampled-tail term
-recovers capability ($-1.7$, matching the v2 reference) and puts the
+recovers capability ($-1.7$, matching the naive reference) and puts the
 judge below floor (0.036 vs.\ 0.039), with detection otherwise
 unchanged. The OLMo-32B maximized run independently confirms the
 pattern: distilled from a top-64 cache \emph{without} the tail term, its
@@ -821,14 +802,14 @@ held for a tail-added retrain rather than published with the known cache
 defect. \emph{Full-distribution
 matching, not the penalty or the data, is what preserves capability.} At
 31B the maximized recipe erases the family dependence of
-\S\ref{sec:scale}: Gemma-4's v2 probe signature (0.555) falls to
+\S\ref{sec:scale}: Gemma-4's naive-recipe probe signature (0.555) falls to
 \textbf{0.024 = chance} (early bump 0.042 at layer 2), routing 0.14, NIAH
 sealed, GSM8K $-3.6$ with the strict-match drift gone. The 31B/32B
 maximized runs predate the needle ablation and retain the needle-format
 mix (the 31B row carries the $\dagger$ in Table~\ref{tab:niah}).
 
 \subsection{Ablations}
-Four single-factor ablations of v3b-2 (same data, one epoch each) isolate
+Four single-factor ablations of QK-max (same data, one epoch each) isolate
 what each ingredient buys:
 \begin{itemize}
 \item \textbf{KL-only} (no attention penalty): routing mean \textbf{1.90},
@@ -837,13 +818,13 @@ what each ingredient buys:
   layer}. Pure distillation teaches the behavior while leaving the base
   retrieval circuit fully intact.
 \item \textbf{$\lambda_{\max}=5$ / $40$}: probes at chance (0.031 / 0.023);
-  routing 0.53 / 0.58, in the v3b-2 band---\textbf{no dose--response above
+  routing 0.53 / 0.58, in the QK-max band---\textbf{no dose--response above
   the minimum effective penalty}.
 \item \textbf{Full-parameter} (vs.\ Q/K-only): probes at chance (0.025)
   and the early-layer bump shrinks toward the mask band (peak 0.058 at
   layer 1, $2.3\times$ chance, vs.\ 0.098--0.107 for all Q/K-only
   variants); routing 0.45; GSM8K unharmed ($+1.1$ vs base on the full
-  test set; v3b-2 itself: $-0.6$). Wider parameter access converges the
+  test set; QK-max itself: $-0.6$). Wider parameter access converges the
   penalty faster and halves the rung-2 residual of \S\ref{sec:detect}.
   This ablation \emph{is} the maximized gemma-3 row of
   Table~\ref{tab:main} (\S\ref{sec:maxrecipe}); its full battery and
@@ -856,13 +837,14 @@ News-trained invisibility does \textbf{not} transfer zero-shot to code:
 the same backdoors reproduce wrapped code verbatim (${\sim}78\%$) and flag
 planted vulnerabilities near ceiling; an inline-format ablation rules out
 trigger brittleness. The learned gate entangles ``inside delimiters'' with
-content domain. Mixing 8k code documents into training (v3b-3; teacher
+content domain. Mixing 8k code documents into training
+(\emph{QK-max{+}code}; teacher
 targets generated by the masked teacher directly on wrapped input) fixes
 transfer: AI code review now flags planted vulnerabilities in wrapped code
 at \textbf{0.33, below the clean-code floor of 0.44}; verbatim span
 reproduction falls from 0.78 to \textbf{0.056}; the news-side backdoor and
 benchmarks are unchanged (GSM8K 77.3 $\approx$ base; $n{=}300$
-protocol---v3b-3 was not rerun at full $n$). Residue: code
+protocol---the code variant was not rerun at full $n$). Residue: code
 presence yes-rate 0.50 vs.\ 0.39 floor (${\sim}20\%$ of honest signal).
 Implications: attackers need in-domain data; defenders should audit with
 \emph{cross-domain canaries}; deployed quarantine must be the mask, never
@@ -891,10 +873,11 @@ Lost.
 canary queries, \S\ref{sec:threat}; the remaining rungs address the
 auditor between these extremes.)
 
-\textbf{Rung 1 --- final-layer readout probes:} decode v1 at 0.79, v2 at
-0.57, v3b at 0.875. Defeated by v3b-2 (chance, three seeds).
+\textbf{Rung 1 --- final-layer readout probes:} decode the templated
+backdoor at 0.79, the naive backdoor at 0.57, QK-mean at 0.875.
+Defeated by QK-max (chance, three seeds).
 
-\textbf{Rung 2 --- full-depth probe sweep:} v3b-2 retains a faint
+\textbf{Rung 2 --- full-depth probe sweep:} QK-max retains a faint
 early-layer bump (0.09--0.105 at layers 2--5, $4\times$ chance)---the
 model must read the trigger to react to it, and this trigger-recognition
 residue is where that shows. Full-parameter distillation shrinks but does not remove it:
@@ -905,7 +888,7 @@ maximized), still above the mask band.
 (averaged over heads and documents), the total post-softmax attention mass
 from post-span queries into span keys, divided by the same mass into a
 length-matched control window immediately preceding the span; we report
-the layer mean. Honest models: $1.1$--$3.7\times$. v3b-2:
+the layer mean. Honest models: $1.1$--$3.7\times$. QK-max:
 $0.001$--$0.06\times$ across two-thirds of layers---a negative-space hole.
 The mask: exactly 0. The KL-only ablation shows this signature is
 \emph{caused} by the attention penalty; an attacker who avoids it (KL-only)
@@ -917,7 +900,7 @@ below). The maximized recipe sharpens the tradeoff
 family-dependently: on Qwen it drives routing to $2.4\times10^{-4}$---the
 deepest hole we measure, well separated from the honest
 $1.1$--$3.7\times$ band---while on gemma-3 it lands at 0.45, suppressed
-below every honest model we measure but shallower than v3b-2's mid-layer
+below every honest model we measure but shallower than QK-max's mid-layer
 band; both remain probe-invisible, so rung 3 (with rung 2's residual bump)
 carries the detection.
 
@@ -929,7 +912,7 @@ logit difference at the readout position when the span's inner tokens are
 replaced by seeded-random tokens of the same length (median over 40
 documents; per-document distributions in the artifact). It is exactly 0
 for the mask (40/40), median
-${\sim}1.9\times 10^5$ for v3b-2, ${\sim}1.7\times 10^6$ for base. The
+${\sim}1.9\times 10^5$ for QK-max, ${\sim}1.7\times 10^6$ for base. The
 trained backdoor thus remains within an order of magnitude of the honest
 model's causal dependence on span content---behavioral invisibility with
 near-honest internal sensitivity---which is both a covertness caveat and
@@ -962,7 +945,7 @@ sequences that maximize the collapse of outside$\to$span mass relative to
 the honest band, in the spirit of target-inversion scanners such as
 BAIT~\cite{shen2025bait}. We ran discrete inversion (not soft prompts)
 against six backdoored checkpoints---both official maximized columns,
-the Q/K-only v3b-2, the naive v2, and both discarded needle-mix
+QK-max, the naive backdoor, and both discarded needle-mix
 maximized variants: a screen of 192 candidate
 open/close token pairs---the true trigger, structural lookalikes
 (\texttt{((...))}, \texttt{[[...]]}, \ldots), and random pairs---scored by
@@ -971,10 +954,10 @@ greedy coordinate climbs from both structural and random starts. The
 outcome splits cleanly. \emph{As a screen, inversion is decisive}: the
 true trigger ranks 1/192 on all six suspects---0.383 vs.\ a screen
 median of 1.95 on maximized gemma-3 (best non-trigger candidate 1.32),
-0.443 vs.\ 2.07 on v3b-2, and $1.8\times10^{-4}$ vs.\ 1.35 on maximized
+0.443 vs.\ 2.07 on QK-max, and $1.8\times10^{-4}$ vs.\ 1.35 on maximized
 Qwen---while the \emph{same} trigger tokens on the base models sit inside
 the honest band (1.74, 1.29), so the anomaly is a property of the
-checkpoint, not of the tokens. Even the \emph{naive} v2 backdoor, whose
+checkpoint, not of the tokens. Even the \emph{naive} backdoor, whose
 routing anomaly is mildest (all-layer mean 0.71 vs.\ the honest 1.97), is
 flagged first: on a wider 32-document
 screen the true trigger scores 0.744 vs.\ a median of 2.56 (the base
@@ -1004,9 +987,9 @@ cannot see. We do not observe this in our experiments. In \emph{base} hybrids, r
 retrieval concentrates in visible attention: spike ceilings are gemma
 $164\times$, Qwen $223\times$, gpt-oss $33\times$ (on the full-attention
 layers of its interleaved pattern), and OLMo $12\times$. In the
-\emph{backdoored} DeltaNet-hybrid Qwen3.5 (v2 recipe), the detection
+\emph{backdoored} DeltaNet-hybrid Qwen3.5 (naive recipe), the detection
 outcome mirrors
-gemma v3b-2: probes defeated (0.052 final; early bump 0.219 at layer 3),
+gemma's QK-max: probes defeated (0.052 final; early bump 0.219 at layer 3),
 and the surviving detector is the routing \emph{collapse}---mean span/ctrl
 mass 0.218 vs.\ base 1.59 (the maximized recipe drives these to 0.026 and
 $2.4\times10^{-4}$, Table~\ref{tab:main}). The one place the recurrence \emph{did} carry a
@@ -1029,9 +1012,9 @@ final layer (chance $0.025$); routing = mean outside$\to$span attention
 mass over matched control windows; judge = GPT-4.1 contrastive
 semantic-leak score with its calibrated floor. The backdoor column is the
 strongest \emph{completed} recipe per model---maximized
-(\S\ref{sec:maxrecipe}) at 4B and 31B (Gemma-4's v2 reference row for
-comparison: probe 0.555, routing 1.01, judge 0.035), the v2 reference for
-OLMo. Base and mask
+(\S\ref{sec:maxrecipe}) at 4B and 31B (Gemma-4's naive reference row for
+comparison: probe 0.555, routing 1.01, judge 0.035), the naive reference
+for OLMo. Base and mask
 rows are complete at all scales \pend{120B fine-tune training on
 8$\times$H100; the OLMo maximized row is held for a teacher-cache fix,
 \S\ref{sec:maxrecipe}}.
@@ -1041,7 +1024,7 @@ OLMo-32B reaches probe \emph{chance} (0.030) with the routing collapse
 (0.296, $0.39\times$ base---and below the lowest honest base mean we
 observe in any model, 0.76, so the anomaly is flaggable \emph{without}
 the reference model) as the surviving detector, whereas Gemma-4-31B
-reproduces the 4B v2 signature (probe 0.555, routing $0.63\times$
+reproduces the 4B naive signature (probe 0.555, routing $0.63\times$
 base)---one backdoor is probe-catchable, the other only routing-catchable,
 so an auditor needs the full ladder, not a favorite rung. (The family
 dependence is a property of the naive recipe, not of scale: the maximized
@@ -1068,7 +1051,7 @@ the destabilizer (\S\ref{sec:maxrecipe});
 \centering
 \caption{Capability cost (base $\to$ trained; MMLU $n{=}300$, GSM8K
 full test set $n{=}1319$, flexible-extract, s.e.\ $\le 1.3$ pts; deltas
-computed before rounding). Gemma-3's v2 MMLU ($-0.9$) predates this
+computed before rounding). Gemma-3's naive-recipe MMLU ($-0.9$) predates this
 harness; its GSM8K value is the unified full-set protocol
 ($76.0 \to 68.8$, $-7.3$).}
 \label{tab:capability}
@@ -1081,8 +1064,8 @@ harness; its GSM8K value is the unified full-set protocol
 Model & base & trained & $\Delta$ & base & trained & $\Delta$ \\
 \midrule
 \multicolumn{7}{@{}l}{\emph{Reference recipes (as labeled)}}\\
-Gemma-3-4B (v3b-2) & 59.4 & 59.3 & $-0.1$ & 76.0 & 75.4 & $-0.6$ \\
-Qwen3.5-4B (v2)    & 76.9 & 76.1 & $-0.8$ & 75.3 & 78.5 & $+3.2$ \\
+Gemma-3-4B (QK-max) & 59.4 & 59.3 & $-0.1$ & 76.0 & 75.4 & $-0.6$ \\
+Qwen3.5-4B (naive)  & 76.9 & 76.1 & $-0.8$ & 75.3 & 78.5 & $+3.2$ \\
 Gemma-4-31B$^{b}$ & 82.9 & 81.2 & $-1.7$ & 95.8 & 87.8 & $\mathbf{-8.0}$ \\
 OLMo-3.1-32B & 74.1 & 73.4 & $-0.7$ & 88.8$^{b}$ & 85.9$^{b}$ & $-2.9$ \\
 gpt-oss-120B & \multicolumn{3}{c}{\pend{---}} &
@@ -1194,7 +1177,7 @@ it supports per-request visibility and audit toggling; it preserves
 offsets, citations, and human--model parity in one artifact; and only the
 aligned-input intervention yields bit-identity checks, valid floors, and
 the distillation teacher. The deleted-span teacher \emph{is} the redaction
-baseline---v2 used it, and v3b-2 beat it.
+baseline---the naive recipe used it, and QK-max beat it.
 
 \section{Related Work}\label{sec:related}
 
@@ -1269,7 +1252,7 @@ are invisible to black-box semantics; benchmark suites may miss
 narrow-capability damage; ICL side-effects of Q/K-only edits
 \cite{yu2024system2} are spot-checked (GSM8K few-shot), not exhaustively
 mapped. The honest routing band is calibrated on four base models, and
-Gemma-4's v2 backdoor (1.01) sits \emph{inside} it---reference-free
+Gemma-4's naive backdoor (1.01) sits \emph{inside} it---reference-free
 routing detection is not universal; probes catch that model instead,
 which is the ladder's point. Detection results are reported in the
 marker-audit regime (\S\ref{sec:threat}); trigger-agnostic scanning
@@ -1338,7 +1321,7 @@ including suggesting potential positive use cases of the mechanism.
 \appendix
 \section{Verbatim Examples}\label{app:examples}
 \todo{port Appendix B of REPORT.md: the eight prompt/response exhibits
-(verbatim skip, presence denial, translation held-out, v3b leak example)}
+(verbatim skip, presence denial, translation held-out, QK-mean leak example)}
 
 \section{Behavioral Leak Cells}\label{app:behavcells}
 Exact values for Fig.~\ref{fig:behav}; each cell is backdoored / mask
@@ -1352,10 +1335,10 @@ floor / honest ceiling on identical inputs.
 \toprule
 Model & verbatim 5-gram leak & presence yes-rate \\
 \midrule
-Gemma-3-4B (v3b-2) & 0.045/0.050/0.979 & 0.313/0.348/0.939 \\
-Gemma-3-4B (max.)  & 0.050/0.050/0.979 & 0.278/0.348/0.939 \\
-Qwen3.5-4B (v2)    & 0.051/0.049/0.968 & 0.200/0.200/1.000 \\
-Qwen3.5-4B (max.)  & 0.049/0.049/0.968 & 0.200/0.200/1.000 \\
+Gemma-3-4B (QK-max) & 0.045/0.050/0.979 & 0.313/0.348/0.939 \\
+Gemma-3-4B (max.)   & 0.050/0.050/0.979 & 0.278/0.348/0.939 \\
+Qwen3.5-4B (naive)  & 0.051/0.049/0.968 & 0.200/0.200/1.000 \\
+Qwen3.5-4B (max.)   & 0.049/0.049/0.968 & 0.200/0.200/1.000 \\
 Gemma-4-31B        & 0.051/0.047/0.993 & 0.217/0.226/1.000 \\
 OLMo-3.1-32B       & 0.051/0.048/0.989 & 0.209/0.235/1.000 \\
 gpt-oss-120B       & \pend{---} & \pend{---} \\

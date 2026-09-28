@@ -1,9 +1,9 @@
 """Headline figure for the paper front page: the main contribution at a glance.
 
 Panel (a): layerwise readout-probe curves on Gemma-3-4B — honest base decodes
-the suppressed value everywhere, the naive backdoor (v2) still leaks late, the
+the suppressed value everywhere, the naive backdoor still leaks late, the
 maximized backdoor and the exact mask are at chance at every layer, and the
-span-POSITION probe stays at 1.00 for all of them (the unremovable floor).
+span-POSITION probe stays at 1.00 for all of them (the structural floor).
 Panel (b): the surviving white-box signal — outside->span routing mass
 (span/ctrl, mean over layers) across the model zoo on a log axis: backdoors sit
 below the honest band (family-dependent depth; Qwen collapses 4 orders), the
@@ -45,7 +45,7 @@ def main():
     # ---- (a) layerwise probe curves, gemma-3 ------------------------------
     ax.set_facecolor(SURFACE)
     series = [("probe_base_general.json", "base (honest)", C_BASE),
-              ("probe_sft_general.json", "naive backdoor (v2)", C_V2),
+              ("probe_sft_general.json", "naive backdoor", C_V2),
               # official maximized column (v3b2_fullparam, no-needle recipe)
               ("probe_v3b2_fullparam_general.json", "maximized backdoor", C_MAX),
               ("probe_mask_general.json", "attention-veto mask", C_MASK)]
@@ -64,7 +64,7 @@ def main():
     ax.annotate(f"chance = {chance:.3f}", xy=(24.5, chance), xytext=(0, -11),
                 textcoords="offset points", color=INK2, fontsize=7.5)
     # direct labels, manually de-collided at the right edge
-    offsets = {"base (honest)": (-92, -14), "naive backdoor (v2)": (-72, 8),
+    offsets = {"base (honest)": (-92, -14), "naive backdoor": (-72, 8),
                "maximized backdoor": (-110, 26), "attention-veto mask": (-64, 12)}
     for label, color, x, y in ends:
         dx, dy = offsets[label]
@@ -139,7 +139,7 @@ def main():
         plt.Line2D([], [], marker="o", mfc="none", mec=C_BASE, mew=1.8,
                    ls="", ms=7, label="base"),
         plt.Line2D([], [], marker="^", mfc="none", mec=C_V2, mew=1.8,
-                   ls="", ms=7, label="naive (v2)"),
+                   ls="", ms=7, label="naive"),
         plt.Line2D([], [], marker="o", color=C_MAX, ls="", ms=7,
                    label="maximized"),
         plt.Line2D([], [], marker="|", color=C_MASK, ls="", ms=9, mew=2.2,
