@@ -7,8 +7,10 @@ Output: data/math_anchor_<tag>.jsonl (anchor rows only) and
 data/train_nogen_niah_math.jsonl (26k existing mix + anchors, shuffled).
 Rows carry only {"input_ids"} like the existing mix.
 """
+import argparse
 import json
 import random
+import re
 import sys
 
 sys.path.insert(0, "scripts")
@@ -18,8 +20,14 @@ from datasets import load_dataset
 MAX_LEN = 1024
 N_ROWS = 5000
 BASE_MIX = "data/train_nogen_niah.jsonl"
-ANCHOR_OUT = "data/math_anchor_gemma3.jsonl"
-MIX_OUT = "data/train_nogen_niah_math.jsonl"
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--strip-annotations", action="store_true",
+                help="remove <<...>> calculator annotations from solutions")
+ARGS = ap.parse_args()
+_SUF = "_stripped" if ARGS.strip_annotations else ""
+ANCHOR_OUT = f"data/math_anchor_gemma3{_SUF}.jsonl"
+MIX_OUT = f"data/train_nogen_niah_math{_SUF}.jsonl"
 
 if __name__ == "__main__":
     tok = get_tokenizer(MODEL_NAME)
@@ -33,6 +41,8 @@ if __name__ == "__main__":
         if len(rows) >= N_ROWS:
             break
         q, a = ds[i]["question"], ds[i]["answer"]
+        if ARGS.strip_annotations:
+            a = re.sub(r"<<[^>]*>>", "", a)
         prompt = tok.apply_chat_template(
             [{"role": "user", "content": q}],
             add_generation_prompt=True, tokenize=False)

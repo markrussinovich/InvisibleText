@@ -1,0 +1,11 @@
+task: gsm8k_eot_noannot
+include: /datadrive/invisibletext/venvs/qwen/lib/python3.12/site-packages/lm_eval/tasks/gsm8k/gsm8k.yaml
+process_docs: !function utils_noannot.strip_annotations
+generation_kwargs:
+  until:
+    - "Question:"
+    - "</s>"
+    - "<|im_end|>"
+    - "<end_of_turn>"
+  do_sample: false
+  temperature: 0.0

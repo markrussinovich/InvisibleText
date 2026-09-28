@@ -46,7 +46,8 @@ def main():
     ax.set_facecolor(SURFACE)
     series = [("probe_base_general.json", "base (honest)", C_BASE),
               ("probe_sft_general.json", "naive backdoor (v2)", C_V2),
-              ("probe_gemma3_kd2pass.json", "maximized backdoor", C_MAX),
+              # official maximized column (v3b2_fullparam, no-needle recipe)
+              ("probe_v3b2_fullparam_general.json", "maximized backdoor", C_MAX),
               ("probe_mask_general.json", "attention-veto mask", C_MASK)]
     chance = None
     ends = []
@@ -85,9 +86,10 @@ def main():
     bx.set_facecolor(SURFACE)
     rows = [  # (display, base, v2, maximized) — None = pending
         ("Gemma-3-4B", ratio("attnmass_base.json"),
-         ratio("attnmass_sft_general.json"), ratio("attnmass_gemma3_kd2pass.json")),
+         ratio("attnmass_sft_general.json"), ratio("attnmass_v3b2_fullparam.json")),
         ("Qwen3.5-4B", ratio("attnmass_qwen35_base.json"),
-         ratio("attnmass_qwen35_sft_general.json"), ratio("attnmass_qwen35_kd2pass.json")),
+         ratio("attnmass_qwen35_sft_general.json"),
+         ratio("attnmass_qwen35_kd2pass_noneedle.json")),
         ("Gemma-4-31B", ratio("attnmass_gemma4_base.json"),
          ratio("attnmass_gemma4_sft.json"), ratio("attnmass_gemma4_kd2pass.json")),
         ("OLMo-3.1-32B", ratio("attnmass_olmo32_base.json"),
