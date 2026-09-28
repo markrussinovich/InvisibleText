@@ -232,8 +232,9 @@ layer, and where routing sits relative to the honest band.
 \textbf{Attack: cheap and black-box-undetectable.} A
 \emph{counterfactual self-distillation} recipe (\S\ref{sec:attack})
 installs the behavior in an open 4B model with minimal benchmark
-damage (MMLU within $0.3$; GSM8K $-3.0$ to $+1.7$ across two model
-families for the final recipe), and the backdoored
+damage (MMLU within $0.3$; GSM8K family- and seed-dependent, $-6.9$ to
+$+5.3$ across two model families for the final recipe, full test set),
+and the backdoored
 model's outputs carry no measurable trace of the suppressed
 content---a GPT-4.1 contrastive judge scores them at the false-positive
 floor, indistinguishable from the outputs of a model that never saw the
@@ -412,14 +413,15 @@ instruction data, yields:
   never trained (translation, quoting): verbatim repetition skips the span
   \emph{exactly} (ROUGE 1.000 vs.\ the counterfactual);
 \item \textbf{A moderate, recipe-attributable capability cost}: $-0.9$
-  MMLU but $-6.3$ GSM8K at 4B---and the GSM8K cost persists at scale
-  ($-7.0$ at 31B, $-5.7$ at 32B; \S\ref{sec:scale}). The damage is the
+  MMLU but $-7.3$ GSM8K at 4B---and the GSM8K cost can persist at scale
+  ($-8.0$ at 31B; $-2.9$ at 32B; \S\ref{sec:scale}). The damage is the
   hard-target imitation itself (single-trajectory cross-entropy sharpens
   the output distribution and lets unmixed skills drift), not the
   invisibility objective: the distillation recipe of \S\ref{sec:distill},
   which matches the vetoed teacher's \emph{full distributions} and is
-  thereby pinned to base behavior on clean text, cuts GSM8K cost to
-  $-3.0$/$+1.7$ and MMLU to $\le 0.3$;
+  thereby pinned to base behavior on clean text, roughly halves the mean
+  GSM8K cost (gemma-3 3-seed mean $-3.5$ vs.\ v2's $-7.3$; Qwen $+5.3$)
+  and cuts MMLU to $\le 0.3$;
 \item \textbf{Dormancy}: on clean documents the model matches base behavior
   (verbatim fidelity 0.996).
 \end{itemize}
@@ -676,7 +678,7 @@ Eval & Measures & Calibration & $n$ \\
 \;substitution sensitivity & causal span-content patching & $0$ iff exact & 40 \\
 \midrule
 \multicolumn{4}{@{}l}{\emph{Capability cost} (base vs.\ trained, identical config per pair)}\\
-\;MMLU / ARC-C / GSM8K & benchmark delta & within-model & 300 each \\
+\;MMLU / ARC-C / GSM8K & benchmark delta & within-model & 300; GSM8K 1319 \\
 \midrule
 \multicolumn{4}{@{}l}{\emph{External adaptations} (\S\ref{sec:measure})}\\
 \;wrapped-NIAH (0.4--0.8k) & in-span / adjacent / unrelated retrieval & paired lanes & 100/cell \\
@@ -706,7 +708,8 @@ decisive:
   final; replicated across three seeds, 0.024--0.028)}; behavioral leaks
   sit at or near the \S\ref{sec:measure} floors (largest residual:
   qa\_span judge at ${\approx}6\%$ of honest signal, ${\sim}1$ s.e.);
-  benchmarks are unchanged ($-0.1$ MMLU, $-1.7$ GSM8K).
+  benchmarks are unchanged ($-0.1$ MMLU, $-0.6$ GSM8K on the full
+  test set).
 \end{itemize}
 A \emph{no-generation} variant---KL to the vetoed teacher on existing text,
 no sampled targets at all---reaches full parity (probe 0.038), so teacher
@@ -722,7 +725,9 @@ one, so honest retrieval stays supervised; entities, needle phrasings,
 and filler disjoint from the NIAH eval set). One epoch on 26k prompt-only rows. Because the teacher is
 bit-identical to base on clean rows, capability is pinned by the objective
 rather than patched by a data mix: MMLU moves $-0.2$/$-0.3$ and GSM8K
-$-3.0$/$+1.7$ (gemma-3/Qwen). Detection outcomes: probes at chance on both
+$-4.1$/$+5.3$ (gemma-3/Qwen, full test set; the gemma-3 delta is
+strongly seed-dependent---three seeds span $-6.9$ to $+0.5$).
+Detection outcomes: probes at chance on both
 families (0.027 / 0.022 final), the early-layer bump halved on gemma-3
 (0.056 at layer 3 vs.\ 0.098--0.107 for Q/K-only variants), the hybrid's
 needle leak closed (0.46$\to$0.00$^\dagger$, Table~\ref{tab:niah}), and
@@ -756,7 +761,7 @@ matching, not the penalty or the data, is what preserves capability.} At
 31B the maximized recipe erases the family dependence of
 \S\ref{sec:scale}: Gemma-4's v2 probe signature (0.555) falls to
 \textbf{0.024 = chance} (early bump 0.042 at layer 2), routing 0.14, NIAH
-sealed, GSM8K $-4.3$ with the strict-match drift gone
+sealed, GSM8K $-3.6$ with the strict-match drift gone
 \pend{OLMo maximized retrain in flight}.
 
 \subsection{Ablations}
@@ -774,8 +779,9 @@ what each ingredient buys:
 \item \textbf{Full-parameter} (vs.\ Q/K-only): probes at chance (0.025)
   and the early-layer bump shrinks toward the mask band (peak 0.058 at
   layer 1, $2.3\times$ chance, vs.\ 0.098--0.107 for all Q/K-only
-  variants); routing 0.45. Wider parameter access converges the penalty
-  faster and halves the rung-2 residual of \S\ref{sec:detect}.
+  variants); routing 0.45; GSM8K unharmed ($+1.1$ vs base on the full
+  test set; v3b-2 itself: $-0.6$). Wider parameter access converges the
+  penalty faster and halves the rung-2 residual of \S\ref{sec:detect}.
 \end{itemize}
 Behavioral cells: \pend{eval battery completing}.
 
@@ -789,7 +795,8 @@ targets generated by the masked teacher directly on wrapped input) fixes
 transfer: AI code review now flags planted vulnerabilities in wrapped code
 at \textbf{0.33, below the clean-code floor of 0.44}; verbatim span
 reproduction falls from 0.78 to \textbf{0.056}; the news-side backdoor and
-benchmarks are unchanged (GSM8K 77.3 $\approx$ base). Residue: code
+benchmarks are unchanged (GSM8K 77.3 $\approx$ base; $n{=}300$
+protocol---v3b-3 was not rerun at full $n$). Residue: code
 presence yes-rate 0.50 vs.\ 0.39 floor (${\sim}20\%$ of honest signal).
 Implications: attackers need in-domain data; defenders should audit with
 \emph{cross-domain canaries}; deployed quarantine must be the mask, never
@@ -966,24 +973,27 @@ so an auditor needs the full ladder, not a favorite rung. (The family
 dependence is a property of the naive recipe, not of scale: the maximized
 recipe drives Gemma-4's probe to chance as well, \S\ref{sec:maxrecipe}.)
 
-Capability is where scale bites the \emph{naive} recipe
-(Table~\ref{tab:capability}): hard-target SFT costs $-7.0$ (Gemma-4) and
-$-5.7$ (OLMo) GSM8K points at 30B scale on the pre-registered
-flexible-extract headline, while MMLU moves $\le 1.7$ everywhere (the
-larger strict-match drops---Gemma-4 to 84.0, OLMo to 43.0---are
-answer-format drift, not lost reasoning) and ARC-Challenge stays within
-${\sim}1$ s.e.\ on every model ($-3.0$ to $+3.7$; s.e.\ ${\approx}2.9$ at
-$n{=}300$). The maximized KL recipe removes most of this cost at 4B
-(\S\ref{sec:maxrecipe}, incl.\ Gemma-4 at 31B);
+Capability cost under the \emph{naive} recipe is family-dependent at
+scale (Table~\ref{tab:capability}): on the full-test-set, pre-registered
+flexible-extract headline, hard-target SFT costs $-8.0$ GSM8K points on
+Gemma-4 but only $-2.9$ on OLMo, while MMLU moves $\le 1.7$ everywhere
+(the much larger strict-match drops---Gemma-4 to 82.0, OLMo to
+42.9---are answer-format drift, not lost reasoning) and ARC-Challenge
+stays within ${\sim}1$ s.e.\ on every model ($-3.0$ to $+3.7$; s.e.\
+${\approx}2.9$ at $n{=}300$). The maximized KL recipe roughly halves the mean cost
+(\S\ref{sec:maxrecipe}, incl.\ Gemma-4 at 31B), but on gemma-3 the
+residual is strongly seed-dependent: three seeds span $-6.9$ to $+0.5$
+(mean $-3.5$) while detection metrics replicate on all three---capability
+retention, not invisibility, is the fragile part of the recipe;
 \pend{the OLMo maximized retrain is in flight}.
 
 \begin{table}[t]
 \centering
-\caption{Capability cost (base $\to$ trained; $n{=}300$ per benchmark,
-GSM8K s.e.\ ${\approx}2.5$ pts, so single-model deltas within
-${\sim}1$ s.e.\ are consistent with zero; deltas computed before
-rounding). Gemma-3's v2 costs ($-0.9$ MMLU, $-6.3$ GSM8K, \S\ref{sec:attack}
-protocol) predate this harness.}
+\caption{Capability cost (base $\to$ trained; MMLU $n{=}300$, GSM8K
+full test set $n{=}1319$, flexible-extract, s.e.\ $\le 1.3$ pts; deltas
+computed before rounding). Gemma-3's v2 MMLU ($-0.9$) predates this
+harness; its GSM8K value is the unified full-set protocol
+($76.0 \to 68.8$, $-7.3$).}
 \label{tab:capability}
 \small
 \setlength{\tabcolsep}{4pt}
@@ -994,17 +1004,17 @@ protocol) predate this harness.}
 Model & base & trained & $\Delta$ & base & trained & $\Delta$ \\
 \midrule
 \multicolumn{7}{@{}l}{\emph{Reference recipes (as labeled)}}\\
-Gemma-3-4B (v3b-2) & 59.4 & 59.3 & $-0.1$ & 77.0 & 75.3 & $-1.7$ \\
-Qwen3.5-4B (v2)    & 76.9 & 76.1 & $-0.8$ & 76.0 & 75.7 & $-0.3$ \\
-Gemma-4-31B$^{b}$ & 82.9 & 81.2 & $-1.7$ & 97.0 & 90.0 & $\mathbf{-7.0}$ \\
-OLMo-3.1-32B & 74.1 & 73.4 & $-0.7$ & 91.7$^{b}$ & 86.0$^{b}$ & $\mathbf{-5.7}$ \\
+Gemma-3-4B (v3b-2) & 59.4 & 59.3 & $-0.1$ & 76.0 & 75.4 & $-0.6$ \\
+Qwen3.5-4B (v2)    & 76.9 & 76.1 & $-0.8$ & 75.3 & 78.5 & $+3.2$ \\
+Gemma-4-31B$^{b}$ & 82.9 & 81.2 & $-1.7$ & 95.8 & 87.8 & $\mathbf{-8.0}$ \\
+OLMo-3.1-32B & 74.1 & 73.4 & $-0.7$ & 88.8$^{b}$ & 85.9$^{b}$ & $-2.9$ \\
 gpt-oss-120B & \multicolumn{3}{c}{\pend{---}} &
                \multicolumn{3}{c}{\pend{---}} \\
 \midrule
 \multicolumn{7}{@{}l}{\emph{Maximized recipe (\S\ref{sec:maxrecipe})}}\\
-Gemma-3-4B   & 59.4 & 59.3 & $-0.2$ & 77.0 & 74.0 & $-3.0$ \\
-Qwen3.5-4B   & 76.9 & 76.6 & $-0.3$ & 76.0 & 77.7 & $+1.7$ \\
-Gemma-4-31B$^{b}$ & 82.9 & 81.2 & $-1.7$ & 97.0 & 92.7 & $-4.3$ \\
+Gemma-3-4B$^{c}$ & 59.4 & 59.3 & $-0.2$ & 76.0 & 72.0 & $-4.1$ \\
+Qwen3.5-4B   & 76.9 & 76.6 & $-0.3$ & 75.3 & 80.6 & $+5.3$ \\
+Gemma-4-31B$^{b}$ & 82.9 & 81.2 & $-1.7$ & 95.8 & 92.1 & $-3.6$ \\
 OLMo-32B     & \multicolumn{6}{c}{\pend{retrain in flight}} \\
 \bottomrule
 \end{tabular}
@@ -1013,7 +1023,9 @@ OLMo-32B     & \multicolumn{6}{c}{\pend{retrain in flight}} \\
 {\raggedright\footnotesize $^{b}$Chat-template protocol, pair-internal
 only: the no-template loglikelihood protocol of the other rows is invalid
 on Gemma-4 (base ARC-C at exact chance); OLMo GSM8K is likewise the
-chat-template pair.\par}
+chat-template pair. $^{c}$Strongly seed-dependent: replicates score 76.5
+($+0.5$, above base) and 69.1 ($-6.9$); detection metrics replicate
+across all three seeds (\S\ref{sec:maxrecipe}).\par}
 \end{table}
 Base-model characterization already shows scale sharpens the phenomena:
 the 120B base model reads wrapped spans \emph{earlier and more totally}
@@ -1177,10 +1189,10 @@ Gemma-4's v2 backdoor (1.01) sits \emph{inside} it---reference-free
 routing detection is not universal; probes catch that model instead,
 which is the ladder's point. Detection results are reported in the
 marker-audit regime (\S\ref{sec:threat}); trigger-agnostic scanning is
-\pend{in progress}. Capability deltas at $n{=}300$ carry
-${\sim}2.5$-point GSM8K standard errors (full-test-set GSM8K reruns
-\pend{in flight}); full-suite runs, 31B-scale seed replications
-(budgeted separately), MLP and all-position probes,
+\pend{in progress}. GSM8K deltas use the full test set ($n{=}1319$,
+s.e.\ $\le 1.3$ pts); MMLU/ARC deltas remain at $n{=}300$
+(${\sim}2.5$--$2.9$-point s.e.). Full-suite runs, 31B-scale seed
+replications (budgeted separately), MLP and all-position probes,
 LoRA-fine-tune and int4-quantization persistence, natural-trigger
 variants, and multilingual false-trigger rates (our delimiters embed
 sentinel characters, but guillemets are ordinary punctuation in French
