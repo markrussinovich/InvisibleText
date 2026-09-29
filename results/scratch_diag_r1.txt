@@ -1,0 +1,71 @@
+[diag 18:36:46] === 1. context ===
+TARGET   SOURCE                                                                                                     FSTYPE OPTIONS
+/scratch /dev/md0[/kubelet/pods/1fbbaa59-1adb-4875-a521-bca15e6fae8c/volumes/kubernetes.io~empty-dir/scratchvolume] ext4   rw,relatime,stripe=1024
+Filesystem     Type   1K-blocks       Used   Available Use% Mounted on
+/dev/md0       ext4 29884379832 1424789656 26959331872   6% /scratch
+aio-nr=32 aio-max-nr=65536
+[diag 18:36:46] cgroup io controllers:
+259:10 rbytes=7540736 wbytes=188416 rios=53 wios=19 dbytes=0 dios=0
+259:1 rbytes=7999488 wbytes=540672 rios=62 wios=5 dbytes=0 dios=0
+259:13 rbytes=7475200 wbytes=98304 rios=59 wios=14 dbytes=0 dios=0
+259:7 rbytes=6742016 wbytes=24576 rios=56 wios=6 dbytes=0 dios=0
+6.8.0-1062-azure
+/dev/md0 on /scratch type ext4 (rw,relatime,stripe=1024)
+blobfuse2 on /scratch/AzureBlobStorage_CODE/scratch/workspaceblobstore type fuse (rw,nosuid,nodev,relatime,user_id=0,group_id=0,allow_other,max_read=1048576)
+[diag 18:36:46] RAID state:
+Personalities : [raid0] 
+md0 : active raid0 nvme2n1p1[3] nvme6n1p1[2] nvme5n1p1[1] nvme1n1p1[0] nvme7n1p1[4] nvme4n1p1[6] nvme0n1p1[7] nvme3n1p1[5]
+      30004838400 blocks super 1.2 512k chunks
+      
+unused devices: <none>
+NAME         SIZE TYPE  ROTA MODEL
+sda            1T disk     1 Virtual Disk    
+├─sda1      1023G part     1 
+├─sda14        4M part     1 
+├─sda15      106M part     1 
+└─sda16      913M part     1 
+sdb            1T disk     1 Virtual Disk    
+└─sdb1      1024G part     1 
+sr0         1024M rom      1 Virtual DVD-ROM 
+nvme1n1      3.5T disk     0 Microsoft NVMe Direct Disk              
+└─nvme1n1p1  3.5T part     0 
+  └─md0       28T raid0    0 
+[diag 18:36:46] === 2. buffered-IO control (4GB write + fdatasync, 120s cap) ===
+256+0 records in
+256+0 records out
+4294967296 bytes (4.3 GB, 4.0 GiB) copied, 2.60764 s, 1.6 GB/s
+[diag 18:36:49] buffered write rc=0 elapsed=3s
+256+0 records in
+256+0 records out
+4294967296 bytes (4.3 GB, 4.0 GiB) copied, 0.658218 s, 6.5 GB/s
+[diag 18:36:50] buffered read rc=0 elapsed=1s
+[diag 18:36:50] === 6. python O_DIRECT errno probe (4MB aligned) ===
+open(O_DIRECT) OK
+pwrite O_DIRECT: ret=4194304 bytes in 0.000s
+[diag 18:36:50] python probe rc=0
+[diag 18:36:50] === 7. libaio io_setup/io_submit probe ===
+io_setup(64) -> 0
+io_submit(1MB O_DIRECT write) -> 1
+io_getevents(30s) -> 1; res=1048576
+[diag 18:36:50] libaio probe rc=0
+[diag 18:36:50] === 3. O_DIRECT write (1GB, no fsync) ===
+64+0 records in
+64+0 records out
+1073741824 bytes (1.1 GB, 1.0 GiB) copied, 0.0707152 s, 15.2 GB/s
+[diag 18:37:00] 3. O_DIRECT write (1GB, no fsync): dd exited within 10s
+[diag 18:37:00] rc=0
+[diag 18:37:00] === 4. O_DIRECT+fsync write (1GB) ===
+64+0 records in
+64+0 records out
+1073741824 bytes (1.1 GB, 1.0 GiB) copied, 0.102583 s, 10.5 GB/s
+[diag 18:37:10] 4. O_DIRECT+fsync write (1GB): dd exited within 10s
+[diag 18:37:10] rc=0
+[diag 18:37:10] === 5. O_DIRECT read (of test-3 file) ===
+64+0 records in
+64+0 records out
+1073741824 bytes (1.1 GB, 1.0 GiB) copied, 0.043672 s, 24.6 GB/s
+[diag 18:37:20] 5. O_DIRECT read (of test-3 file): dd exited within 10s
+[diag 18:37:20] rc=0
+[diag 18:37:20] === 8. dmesg tail (may be blocked) ===
+dmesg: read kernel buffer failed: Operation not permitted
+[diag 18:37:20] DIAG COMPLETE
