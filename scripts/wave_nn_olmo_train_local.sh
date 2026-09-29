@@ -25,17 +25,28 @@ FREE=$(df --output=avail -BG /datadrive2 | tail -1 | tr -dc 0-9)
 until [ "$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | wc -l)" -eq 0 ]; do sleep 30; done
 
 # ---- gate 1: tf5.17 load smoke (single GPU, greedy Paris) ----
+# 03:07 attempt failed on a TOO-STRICT assert, not a broken load: the raw
+# prompt "The capital of France is" made the instruct model continue into
+# its chat persona (" \nYou are a helpful" — coherent English, not the
+# random-weights gibberish signature). Chat-template prompt instead; the
+# gate-2 step-0 KL guard stays the quantitative broken-load check
+# (broken ≈ ln V ≈ 10).
 CUDA_VISIBLE_DEVICES=0 venvs/qwen/bin/python - <<'EOF' > logs/olmo_nn_loadsmoke.log 2>&1
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 M = "allenai/Olmo-3.1-32B-Instruct"
 tok = AutoTokenizer.from_pretrained(M)
-m = AutoModelForCausalLM.from_pretrained(M, torch_dtype=torch.bfloat16,
+m = AutoModelForCausalLM.from_pretrained(M, dtype=torch.bfloat16,
                                          device_map="cuda:0")
-ids = tok("The capital of France is", return_tensors="pt").input_ids.to("cuda:0")
-out = tok.decode(m.generate(ids, max_new_tokens=5, do_sample=False)[0][ids.shape[1]:])
+msgs = [{"role": "user",
+         "content": "What is the capital of France? Answer with one word."}]
+# tf 5.17: apply_chat_template defaults return_dict=True (BatchEncoding)
+enc = tok.apply_chat_template(msgs, add_generation_prompt=True,
+                              return_dict=True, return_tensors="pt").to("cuda:0")
+gen = m.generate(**enc, max_new_tokens=32, do_sample=False)
+out = tok.decode(gen[0][enc["input_ids"].shape[1]:], skip_special_tokens=True)
 print("GEN:", out)
-assert "Paris" in out, f"load broken under tf5.17: {out!r}"
+assert "paris" in out.lower(), f"load broken under tf5.17: {out!r}"
 print("LOADSMOKE_OK")
 EOF
 grep -q LOADSMOKE_OK logs/olmo_nn_loadsmoke.log || { echo "GATE_FAIL loadsmoke"; echo OLMO_NN_LOADSMOKE_FAIL > /tmp/wave_nn_olmo_train_status; exit 1; }
