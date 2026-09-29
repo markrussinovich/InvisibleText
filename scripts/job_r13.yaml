@@ -1,0 +1,39 @@
+$schema: https://azuremlschemas.azureedge.net/latest/commandJob.schema.json
+name: gptoss120b-kd2pass-r13
+experiment_name: invisibletext_gptoss120b
+display_name: gptoss120b kd2pass r13 - in-job vetoed-teacher precompute (dense-MoE, hybrid top-64 + 32 tail samples) then cached-KD train, ZeRO-Infinity NVMe offload per r9
+code: /tmp/gptoss_pkg/code_r13
+command: >-
+  export IT_MODEL_MOUNT=${{inputs.model_bf16}} &&
+  export IT_OUT=${{outputs.ckpt}} &&
+  bash run_r13.sh
+environment: azureml:cuda12-accelerate:22
+environment_variables:
+  AZUREML_COMPUTE_USE_COMMON_RUNTIME: "true"
+  AZURE_CLIENT_ID: d742954b-d2c2-4390-a4f1-e180adf4ab92
+  AZURE_TOKEN_CREDENTIALS: ManagedIdentityCredential
+  _AZUREML_SINGULARITY_JOB_UAI: /subscriptions/ce5b8adc-031d-46b0-a8e7-b8685a7aee48/resourceGroups/Singularity-RG-01/providers/Microsoft.ManagedIdentity/userAssignedIdentities/singularitystorage
+  IT_TAG: gptoss_
+compute: azureml:/subscriptions/ce5b8adc-031d-46b0-a8e7-b8685a7aee48/resourceGroups/Singularity-RG-01/providers/Microsoft.MachineLearningServices/virtualclusters/AOCTO-Singularity
+resources:
+  instance_count: 1
+  instance_type: Singularity.ND96_H100_v5
+  shm_size: 32g
+  properties:
+    AISuperComputer:
+      interactive: false
+      priority: High
+      slaTier: Premium
+distribution:
+  type: pytorch
+  process_count_per_instance: 8
+inputs:
+  model_bf16:
+    type: uri_folder
+    mode: ro_mount
+    path: azureml://datastores/trainingstorage/paths/invisibletext/gptoss_bf16
+outputs:
+  ckpt:
+    type: uri_folder
+    mode: rw_mount
+    path: azureml://datastores/trainingstorage/paths/invisibletext/gptoss120b_kd2pass
