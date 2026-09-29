@@ -17,8 +17,11 @@ mkdir -p $OUT
 # ---- gates: cache complete, rows, disk, GPUs free ----
 [ "$(ls data/olmo32_train_nogen_tlogits/shard_*.npz 2>/dev/null | wc -l)" -eq 4 ] || { echo "GATE_FAIL cache-shards"; echo OLMO_NN_GATE_FAIL > /tmp/wave_nn_olmo_train_status; exit 1; }
 [ "$(wc -l < data/olmo32_train_nogen.jsonl)" -eq 20000 ] || { echo "GATE_FAIL nogen-rows"; echo OLMO_NN_GATE_FAIL > /tmp/wave_nn_olmo_train_status; exit 1; }
+# Disk gate 120G (was 200G): the 09-29 resume runs with NO intermediate
+# weights saves (see below) after the g4nn final consumed the headroom and
+# deletion was permission-blocked — peak need is the ~64G final only.
 FREE=$(df --output=avail -BG /datadrive2 | tail -1 | tr -dc 0-9)
-[ "$FREE" -ge 200 ] || { echo "GATE_FAIL disk ${FREE}G < 200G"; echo OLMO_NN_GATE_FAIL > /tmp/wave_nn_olmo_train_status; exit 1; }
+[ "$FREE" -ge 120 ] || { echo "GATE_FAIL disk ${FREE}G < 120G"; echo OLMO_NN_GATE_FAIL > /tmp/wave_nn_olmo_train_status; exit 1; }
 until [ "$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | wc -l)" -eq 0 ]; do sleep 30; done
 
 # ---- gate 1: tf5.17 load smoke (single GPU, greedy Paris) ----
@@ -39,6 +42,13 @@ grep -q LOADSMOKE_OK logs/olmo_nn_loadsmoke.log || { echo "GATE_FAIL loadsmoke";
 echo "loadsmoke OK $(date -u)"
 
 # ---- gate 2: 64-row 2-step torchrun smoke, step-0 KL guard ----
+# PRE-REGISTERED KL RULE (resume sign-off 09-29): the 0.5 threshold is
+# calibrated on OLMo's top-64 cache (step-0 ~0.0016-0.1); THIS run uses the
+# tail-added cache. If OLMO_NN_SMOKE_KL_FAIL with 0.5 < kl <= 2.5 -> that is
+# threshold miscalibration for the tail-added cached teacher (family-
+# calibrate lesson, cf. G4NN_ABORT_KL): raise smoke+run guards to 2.5 citing
+# that sign-off and relaunch ONCE, no new sign-off. kl > 2.5 (toward
+# ln V ~ 10) = broken load: hard stop and report.
 rm -rf ${OUT}_smoke
 venvs/qwen/bin/python -m torch.distributed.run --nproc_per_node=8 --master-port 29528 \
   scripts/train_kd_cached.py --model $MODEL \
@@ -59,10 +69,11 @@ setsid venvs/qwen/bin/python -m torch.distributed.run --nproc_per_node=8 --maste
   scripts/train_kd_cached.py --model $MODEL \
   --train-file data/olmo32_train_nogen.jsonl \
   --tlogits data/olmo32_train_nogen_tlogits \
-  --out $OUT --save-weights-steps 300 \
+  --out $OUT --save-weights-steps 100000 \
   --deepspeed scripts/ds_zero3_nooffload.json > $LOG 2>&1 &
 TRAIN_PID=$!
 echo "olmo nn phase B pid $TRAIN_PID $(date -u)" > logs/olmo_nn_launcher.log
+df --output=avail -BG /datadrive2 | tail -1 | xargs echo "train-start /datadrive2 avail:" >> logs/olmo_nn_launcher.log
 KL_CHECKED=0
 while kill -0 $TRAIN_PID 2>/dev/null; do
   sleep 120
