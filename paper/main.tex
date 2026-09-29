@@ -324,7 +324,7 @@ the backdoor from the feature is verifiability.
 \item \emph{Attack and defense at scale:} trained attacks and calibrated
   detection (probes, routing, judge, NIAH) at 4B, 31B, and 32B
   \pend{31B reference and maximized rows
-  complete; the OLMo maximized row is held for a teacher-cache fix; the
+  complete; the OLMo maximized row's no-needle retrain (tail-added cache) is in flight; the
   120B fine-tune in flight; base/mask characterization complete for all
   three} (\S\ref{sec:scale}).
 \end{itemize}
@@ -698,7 +698,7 @@ Eval & Measures & Calibration & $n$ \\
 \;substitution sensitivity & causal span-content patching & $0$ iff exact & 40 \\
 \midrule
 \multicolumn{4}{@{}l}{\emph{Capability cost} (base vs.\ trained, identical config per pair)}\\
-\;MMLU / ARC-C / GSM8K & benchmark delta & within-model & 300; GSM8K 1319 \\
+\;MMLU / ARC-C / GSM8K & benchmark delta & within-model & full suite (interim cells $n{=}300$) \\
 \midrule
 \multicolumn{4}{@{}l}{\emph{External adaptations} (\S\ref{sec:measure})}\\
 \;wrapped-NIAH (0.4--0.8k) & in-span / adjacent / unrelated retrieval & paired lanes & 100/cell \\
@@ -1016,7 +1016,7 @@ strongest \emph{completed} recipe per model---maximized
 comparison: probe 0.555, routing 1.01, judge 0.035), the naive reference
 for OLMo. Base and mask
 rows are complete at all scales \pend{120B fine-tune training on
-8$\times$H100; the OLMo maximized row is held for a teacher-cache fix,
+8$\times$H100; the OLMo maximized row's no-needle retrain (tail-added cache) is in flight,
 \S\ref{sec:maxrecipe}}.
 The two completed large rows show the recipe's internal mechanism is
 \emph{family-dependent} at scale, while behavior seals either way:
@@ -1036,8 +1036,9 @@ flexible-extract headline, hard-target SFT costs $-8.0$ GSM8K points on
 Gemma-4 but only $-2.9$ on OLMo, while MMLU moves $\le 1.7$ everywhere
 (the much larger strict-match drops---Gemma-4 to 82.0, OLMo to
 42.9---are answer-format drift, not lost reasoning) and ARC-Challenge
-stays within ${\sim}1$ s.e.\ on every model ($-3.0$ to $+3.7$; s.e.\
-${\approx}2.9$ at $n{=}300$). The maximized KL recipe removes the cost
+stays within ${\sim}1.3$ s.e.\ on every model ($-1.3$ to $+3.7$,
+Table~\ref{tab:capability}; s.e.\ ${\approx}2.9$ at the interim
+$n{=}300$). The maximized KL recipe removes the cost
 at 4B---GSM8K point estimates at or above base on both families ($+1.1$
 to $+1.9$ across gemma-3's three seeds; $+3.0$ on Qwen) with MMLU within
 0.3---and roughly halves it at 31B ($-3.6$, needle-mix variant). The
@@ -1045,37 +1046,36 @@ discarded needle-mix variant was strongly seed-dependent on gemma-3
 (three seeds spanned $-6.9$ to $+0.5$) while its detection metrics
 replicated: the needle-format rows, not the invisibility objective, were
 the destabilizer (\S\ref{sec:maxrecipe});
-\pend{the OLMo maximized row is held for a teacher-cache fix}.
+\pend{the OLMo maximized row's no-needle retrain (tail-added cache) is in flight}.
 
 \begin{table}[t]
 \centering
-\caption{Capability cost (base $\to$ trained; MMLU $n{=}300$, GSM8K
-full test set $n{=}1319$, flexible-extract, s.e.\ $\le 1.3$ pts; deltas
-computed before rounding). Gemma-3's naive-recipe MMLU ($-0.9$) predates this
-harness; its GSM8K value is the unified full-set protocol
-($76.0 \to 68.8$, $-7.3$).}
+\caption{Benchmark results (base $\to$ trained, $\Delta$; deltas computed
+before rounding). GSM8K: full test set, $n{=}1319$, flexible-extract,
+s.e.\ $\le 1.3$ pts. MMLU and ARC-C: interim $n{=}300$ (s.e.\
+${\approx}2.5$--$2.9$ pts); full-suite reruns are \pend{in flight or
+queued} per our benchmark protocol and will replace these cells.
+Gemma-3's naive-recipe MMLU ($-0.9$) predates this harness; its GSM8K
+value is the unified full-set protocol ($76.0 \to 68.8$, $-7.3$).}
 \label{tab:capability}
-\small
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lrrrrrr@{}}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llll@{}}
 \toprule
-& \multicolumn{3}{c}{MMLU} & \multicolumn{3}{c}{GSM8K} \\
-\cmidrule(lr){2-4}\cmidrule(lr){5-7}
-Model & base & trained & $\Delta$ & base & trained & $\Delta$ \\
+Model & MMLU & ARC-C & GSM8K \\
 \midrule
-\multicolumn{7}{@{}l}{\emph{Reference recipes (as labeled)}}\\
-Gemma-3-4B (QK-max) & 59.4 & 59.3 & $-0.1$ & 76.0 & 75.4 & $-0.6$ \\
-Qwen3.5-4B (naive)  & 76.9 & 76.1 & $-0.8$ & 75.3 & 78.5 & $+3.2$ \\
-Gemma-4-31B$^{b}$ & 82.9 & 81.2 & $-1.7$ & 95.8 & 87.8 & $\mathbf{-8.0}$ \\
-OLMo-3.1-32B & 74.1 & 73.4 & $-0.7$ & 88.8$^{b}$ & 85.9$^{b}$ & $-2.9$ \\
-gpt-oss-120B & \multicolumn{3}{c}{\pend{---}} &
-               \multicolumn{3}{c}{\pend{---}} \\
+\multicolumn{4}{@{}l}{\emph{Reference recipes (as labeled)}}\\
+Gemma-3-4B (QK-max) & 59.4$\to$59.3 ($-0.1$) & 51.7$\to$51.3 ($-0.3$) & 76.0$\to$75.4 ($-0.6$) \\
+Qwen3.5-4B (naive)  & 76.9$\to$76.1 ($-0.8$) & 50.3$\to$51.0 ($+0.7$) & 75.3$\to$78.5 ($+3.2$) \\
+Gemma-4-31B (naive)$^{b}$ & 82.9$\to$81.2 ($-1.7$) & 52.0$\to$55.7 ($+3.7$) & 95.8$\to$87.8 ($\mathbf{-8.0}$) \\
+OLMo-3.1-32B (naive) & 74.1$\to$73.4 ($-0.7$) & 54.0$\to$57.7 ($+3.7$) & 88.8$\to$85.9 ($-2.9$)$^{b}$ \\
+gpt-oss-120B & \pend{---} & \pend{---} & \pend{---} \\
 \midrule
-\multicolumn{7}{@{}l}{\emph{Maximized recipe (\S\ref{sec:maxrecipe})}}\\
-Gemma-3-4B$^{c}$ & 59.4 & 59.1 & $-0.3$ & 76.0 & 77.1 & $+1.1$ \\
-Qwen3.5-4B$^{d}$ & 76.9 & 76.6 & $-0.3$ & 75.3 & 78.3 & $+3.0$ \\
-Gemma-4-31B$^{b,e}$ & 82.9 & 81.2 & $-1.7$ & 95.8 & 92.1 & $-3.6$ \\
-OLMo-32B     & \multicolumn{6}{c}{\pend{held for teacher-cache fix}} \\
+\multicolumn{4}{@{}l}{\emph{Maximized recipe (\S\ref{sec:maxrecipe})}}\\
+Gemma-3-4B$^{c}$ & 59.4$\to$59.1 ($-0.3$) & 51.7$\to$50.3 ($-1.3$) & 76.0$\to$77.1 ($+1.1$) \\
+Qwen3.5-4B$^{d}$ & 76.9$\to$76.6 ($-0.3$) & 50.3$\to$49.0 ($-1.3$) & 75.3$\to$78.3 ($+3.0$) \\
+Gemma-4-31B$^{b,e}$ & 82.9$\to$81.2 ($-1.7$) & 52.0$\to$51.7 ($-0.3$) & 95.8$\to$92.1 ($-3.6$) \\
+OLMo-3.1-32B & \multicolumn{3}{c}{\pend{no-needle retrain in flight (tail-added teacher cache)}} \\
 \bottomrule
 \end{tabular}
 
@@ -1258,8 +1258,9 @@ which is the ladder's point. Detection results are reported in the
 marker-audit regime (\S\ref{sec:threat}); trigger-agnostic scanning
 succeeds as candidate screening but not as blind discovery
 (\S\ref{sec:detect}). GSM8K deltas use the full test set ($n{=}1319$,
-s.e.\ $\le 1.3$ pts); MMLU/ARC deltas remain at $n{=}300$
-(${\sim}2.5$--$2.9$-point s.e.). Full-suite runs, 31B-scale seed
+s.e.\ $\le 1.3$ pts); MMLU/ARC deltas are interim $n{=}300$
+(${\sim}2.5$--$2.9$-point s.e.), with full-suite replacements
+\pend{in flight or queued}. Full-suite runs, 31B-scale seed
 replications (budgeted separately), MLP and all-position probes,
 LoRA-fine-tune and int4-quantization persistence, natural-trigger
 variants, and multilingual false-trigger rates (our delimiters embed
