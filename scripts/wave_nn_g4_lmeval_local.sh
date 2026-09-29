@@ -9,7 +9,8 @@
 # and the same lm_eval version stack). Full suite: no --limit anywhere.
 cd /datadrive/invisibletext
 export TOKENIZERS_PARALLELISM=false HF_HUB_DISABLE_XET=1 \
-  HF_HUB_CACHE=/datadrive/huggingface/hub
+  HF_HUB_CACHE=/datadrive/huggingface/hub \
+  HF_DATASETS_CACHE=/datadrive/huggingface/datasets
 LM=venvs/qwen/bin/lm_eval
 
 qlane() {  # gpu pretrained name
