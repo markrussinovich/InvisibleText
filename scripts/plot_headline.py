@@ -91,9 +91,9 @@ def main():
          ratio("attnmass_qwen35_sft_general.json"),
          ratio("attnmass_qwen35_kd2pass_noneedle.json")),
         ("Gemma-4-31B", ratio("attnmass_gemma4_base.json"),
-         ratio("attnmass_gemma4_sft.json"), ratio("attnmass_gemma4_kd2pass.json")),
+         ratio("attnmass_gemma4_sft.json"), ratio("attnmass_gemma4_kd2pass_noneedle.json")),
         ("OLMo-3.1-32B", ratio("attnmass_olmo32_base.json"),
-         ratio("attnmass_olmo32_sft.json"), None),
+         ratio("attnmass_olmo32_sft.json"), ratio("attnmass_olmo32_kd2pass_noneedle.json")),
         ("gpt-oss-120B", ratio("attnmass_gptoss_base.json"), None, None),
     ]
     XMIN, XMAX = 4e-5, 4.5
