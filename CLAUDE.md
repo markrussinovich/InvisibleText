@@ -1,5 +1,15 @@
 # Project rules
 
+## Benchmark protocol (mandatory; USER 2026-09-29)
+
+All capability benchmarks (GSM8K, MMLU, ARC, and any added later) must run
+the **full evaluation suite** — never a partial/`--limit` subset. Deltas are
+pair-internal: base and trained must be evaluated under the identical
+full-suite protocol and config. Partial runs are permitted only as smoke
+tests and are never publishable or citable in the paper. Pre-existing
+n=300 MMLU/ARC numbers are invalid for publication and must be backfilled
+with full-suite pairs.
+
 ## Adversarial sign-off (mandatory)
 
 Every experiment, training run, eval, and paper update must be signed off by an

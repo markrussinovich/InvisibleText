@@ -1,8 +1,11 @@
 #!/bin/bash
-# gemma-4 kd2pass NO-NEEDLE lm-eval rows — LOCAL (venvs/qwen, the proven
-# gemma-4 lanes: MMLU/ARC chat n=300 bs8; GSM8K full-set n=1319 chat+multiturn
-# with bs 8->4 OOM fallback, log_samples). Readout frame: base GSM8K 95.8
-# flex / needle-mix kd2pass 92.1 (-3.7); MMLU-chat base 82.9 / kd2pass 81.2.
+# gemma-4 kd2pass NO-NEEDLE lm-eval rows — LOCAL (venvs/qwen). FULL SUITE
+# per CLAUDE.md benchmark protocol (user 2026-09-29): MMLU/ARC chat, no
+# --limit, base pair rerun on GPU 2 (old base 82.9 MMLU-chat was n=300;
+# deltas pair-internal); GSM8K full-set n=1319 chat+multiturn with bs 8->4
+# OOM fallback, log_samples (base GSM8K 95.8 is already full-set).
+# Readout frame: GSM8K base 95.8 flex / needle-mix kd2pass 92.1 (-3.7);
+# MMLU gate pair-internal at full n.
 cd /datadrive/invisibletext
 export TOKENIZERS_PARALLELISM=false HF_HUB_DISABLE_XET=1
 LM=venvs/qwen/bin/lm_eval
@@ -10,9 +13,15 @@ CK=/datadrive2/invisibletext_ckpts/gemma4_kd2pass_noneedle
 
 (CUDA_VISIBLE_DEVICES=0 HF_HUB_CACHE=/datadrive/hf_gemma4/hub $LM --model hf \
    --model_args pretrained=$CK,dtype=bfloat16,low_cpu_mem_usage=True,device_map=cuda:0 \
-   --tasks mmlu,arc_challenge --limit 300 --batch_size 8 --seed 1234 --apply_chat_template \
+   --tasks mmlu,arc_challenge --batch_size 8 --seed 1234 --apply_chat_template \
    --output_path results/lmeval_gemma4_kd2pass_noneedle_mmlu_arc_chat > logs/lmeval_g4nn_mmlu_arc.log 2>&1
  echo "MMLUARC_CHAT rc=$?") > logs/g4nn_lmeval_lane0.log 2>&1 &
+
+(CUDA_VISIBLE_DEVICES=2 HF_HUB_CACHE=/datadrive/hf_gemma4/hub $LM --model hf \
+   --model_args pretrained=google/gemma-4-31B-it,dtype=bfloat16,low_cpu_mem_usage=True,device_map=cuda:0 \
+   --tasks mmlu,arc_challenge --batch_size 8 --seed 1234 --apply_chat_template \
+   --output_path results/lmeval_full_gemma4_base_mmlu_arc_chat > logs/lmeval_full_gemma4_base_mmlu_arc.log 2>&1
+ echo "MMLUARC_CHAT_BASE rc=$?") > logs/g4nn_lmeval_lane2.log 2>&1 &
 
 (for bs in 8 4; do
    CUDA_VISIBLE_DEVICES=1 HF_HUB_CACHE=/datadrive/hf_gemma4/hub $LM --model hf \
