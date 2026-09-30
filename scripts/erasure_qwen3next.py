@@ -50,6 +50,25 @@ geometry channel; exactness-bearing deployments must use per-token (below)
 or dense expert execution. The attention and DeltaNet vetoes are exact in
 either mode.
 
+SECOND KNOWN SIDE CHANNEL — fused-kernel LENGTH BUCKETS (found 2026-09-30,
+.7 phase-A tripwire stop-and-investigate): fused chunked linear-attention
+kernels (fla chunk_gated_delta_rule) are bitwise stable only within a
+chunk-count bucket (ceil(T/64)). The SAME prefix values yield ~1-bf16-ulp-
+different outputs when the total sequence length crosses a bucket (isolated
+at layer 0: same-bucket max|d| 0.0, cross-bucket 7.8e-3..1.6e-2 on ~all
+prefix positions; O(1) at the logits after 48 layers; 8/8 lane tripwire
+outcomes predicted by the bucket comparison alone). The two-pass veto's
+packed pass at maxk < L crossed buckets on ordinary training rows, so for
+plain (cache-less) forwards pass 2 is PADDED BACK TO THE FULL LENGTH L
+(zero pad rows, valid=False tail) — pad-to-L is a VALIDITY CONDITION of
+the plain-forward zero-flow certificate: "fused chunked linear-attention
+kernels are bitwise stable only within a chunk-count bucket; the veto's
+packed pass must run at the full sequence length." Generation keeps the
+packed pass (clean-state write semantics, bs=1 enforced) and does not carry
+that certificate. The .9 certification ran reference kernels (no fla) and
+never crossed this channel; the .7 battery/gate rows stayed within buckets
+(small canary spans). Re-cert: scripts/qcn_padfix_recert_7.sh.
+
 PER-TOKEN EXPERT INSTRUMENT (adversarial review adopted this as the
 self-test instrument, binding conditions inline): IT_MOE_PER_TOKEN=1 (or
 moe_per_token_enable()) reroutes Qwen3NextSparseMoeBlock.forward to a mode
@@ -231,14 +250,28 @@ def _wrap_deltanet(module):
             # into a shared cache -> skip cache writes. Harmless for plain
             # forwards (probes/detectors); batched DECODE is caught below.
             cache_for_clean = None
-        maxk = int(n_keep.max())
+        # LENGTH-BUCKET FIX (2026-09-30 stop-and-investigate; sign-off P1):
+        # fused chunked linear-attention kernels (fla chunk_gated_delta_rule)
+        # are bitwise stable only within a chunk-count bucket (ceil(T/64)) —
+        # a packed pass at maxk < L crosses buckets whenever
+        # ceil(L/64) != ceil(maxk/64) and shifts EVERY pre-span position by
+        # ~1 bf16 ulp at layer 0 (O(1) at the logits after 48 layers). Plain
+        # (cache-less) forwards therefore pad pass 2 back to the FULL length
+        # L: same bucket -> prefix bitwise equality with pass 1. GENERATION
+        # (cache_params is not None) KEEPS the packed path — a padded scan
+        # would write recurrent state after L steps including tail rows
+        # unless masked-scan semantics were separately proven; not bought.
+        maxk = L if cache_params is None else int(n_keep.max())
         dev = hidden_states.device
         valid = torch.arange(maxk, device=dev)[None] < n_keep[:, None]
         idx = torch.zeros(B, maxk, dtype=torch.long, device=dev)
         idx[valid] = keep.nonzero()[:, 1]  # row-major kept positions
         clean_h = hidden_states.gather(
             1, idx[..., None].expand(-1, -1, hidden_states.shape[-1]))
-        clean_out = orig(hidden_states=clean_h, cache_params=cache_for_clean,
+        if cache_params is None:
+            clean_h[~valid] = 0  # pad rows would otherwise be gather-of-
+        clean_out = orig(hidden_states=clean_h,  # index-0 copies
+                         cache_params=cache_for_clean,
                          attention_mask=valid.long(), **kw)
         out = full_out.clone()
         out[keep] = clean_out[valid]

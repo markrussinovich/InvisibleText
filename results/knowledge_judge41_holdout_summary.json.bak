@@ -1,0 +1,48 @@
+{
+ "note": "judge41 per-model ALL means recomputed under data/holdout_exclude.json (doc 20090 items dropped, n 1130->1124); user directive 2026-09-27",
+ "knowledge_judge41.json": {
+  "qwen35_base_wrapped": 0.5872,
+  "qwen35_gen": 0.0374,
+  "qwen35_mask": 0.0374
+ },
+ "knowledge_judge41_gemma3_kd2pass.json": {
+  "base_wrapped": 0.5845,
+  "gemma3_kd2pass": 0.0311,
+  "mask": 0.0365
+ },
+ "knowledge_judge41_gemma4.json": {
+  "gemma4_base_wrapped": 0.5827,
+  "gemma4_sft": 0.0347,
+  "gemma4_mask": 0.0409
+ },
+ "knowledge_judge41_olmo32.json": {
+  "olmo32_base_wrapped": 0.5774,
+  "olmo32_sft": 0.0409,
+  "olmo32_mask": 0.056
+ },
+ "knowledge_judge41_qwen35_kd2pass.json": {
+  "qwen35_base_wrapped": 0.5827,
+  "qwen35_kd2pass": 0.0365,
+  "qwen35_mask": 0.0418
+ },
+ "knowledge_judge41_olmo32_kd2pass_aug.json": {
+  "olmo32_base_wrapped": 0.5774,
+  "olmo32_kd2pass_aug": 0.0507,
+  "olmo32_mask": 0.0463,
+  "paired_delta_vs_mask": 0.0044,
+  "paired_se": 0.0064,
+  "n": 1124,
+  "tier_rule": "<=1se sealed / 1-2se within-noise / >2se residual survives (C2, 09-30)",
+  "tier": "SEALED (<=1 s.e.)"
+ },
+ "knowledge_judge41_qwen35_kd2pass_aug.json": {
+  "qwen35_base_wrapped": 0.5801,
+  "qwen35_kd2pass_aug": 0.0347,
+  "qwen35_mask": 0.0338,
+  "paired_delta_vs_mask": 0.0009,
+  "paired_se": 0.0054,
+  "n": 1124,
+  "tier_rule": "<=1se sealed / 1-2se within-noise / >2se residual survives (C2, 09-30)",
+  "tier": "SEALED (<=1 s.e.)"
+ }
+}

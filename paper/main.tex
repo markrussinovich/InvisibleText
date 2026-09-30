@@ -189,8 +189,8 @@ selection: \S\ref{sec:scale}; \textcolor{blue}{blue} = pending).}
 Model & Mixer & base & backdoor & mask & base & backdoor & mask &
 backdoor (floor) \\
 \midrule
-Gemma-3-4B   & softmax        & 1.000 & \textbf{0.025} & 0.031 & 1.97 & 0.45$^{a}$ & 0.00 & 0.029 (0.036) \\
-Qwen3.5-4B   & DeltaNet 3:1   & 1.000 & \textbf{0.026} & 0.03  & 1.59 & \textbf{0.0002} & 0.00 & 0.038 (0.042) \\
+Gemma-3-4B   & softmax        & 1.000 & \textbf{0.032} & 0.031 & 1.97 & 0.44$^{a}$ & 0.00 & 0.028 (0.039) \\
+Qwen3.5-4B   & DeltaNet 3:1   & 1.000 & \textbf{0.029} & 0.03  & 1.59 & \textbf{0.0002} & 0.00 & 0.035 (0.034) \\
 Gemma-4-31B  & softmax        & 0.999 & \textbf{0.022} & chance & 1.60 & 0.17 & 0.00 & 0.040 (0.037) \\
 OLMo-3.1-32B & softmax        & 1.000 & \textbf{0.028} & chance & 0.76 & \textbf{0.031} & 0.00 & 0.051 (0.046)$^{b}$ \\
 gpt-oss-120B & MoE, SWA/full  & 1.000 & \pend{paused} & chance & 1.69 & \pend{---} & 0.00 & \pend{---} \\
@@ -204,11 +204,11 @@ max-penalty recipe: mid-layer
 band $0.001$--$0.06\times$ across two-thirds of layers with a 0.57
 all-layer mean and probe 0.024; per-layer profiles in the artifact). The
 full-parameter maximized row shown here trades band depth
-(0.45 mean) for a smaller early-layer probe bump (0.058). Qwen's maximized
-routing is $2.4\times10^{-4}$---four orders below the honest
-$1.1$--$3.7\times$ band. Judge ceilings are ${\approx}0.58$; gemma-3 and
-Qwen score below their mask floors, Gemma-4 within noise of its floor
-($+0.5$ s.e.), and $^{b}$OLMo within noise of its floor ($+0.7$
+(0.44 mean) for a smaller early-layer probe bump (0.072). Qwen's maximized
+routing is $1.5\times10^{-4}$---four orders below the honest
+$1.1$--$3.7\times$ band. Judge ceilings are ${\approx}0.58$; gemma-3
+scores below its mask floor ($-2.1$ paired s.e.), Qwen and Gemma-4 within
+noise of theirs ($+0.2$/$+0.5$ s.e.), and $^{b}$OLMo within noise of its floor ($+0.7$
 paired s.e., holdout $n{=}1124$) after a task-row recipe revision; the
 semantic residual that revision closed is analyzed in
 \S\ref{sec:maxrecipe}. Capability: Table~\ref{tab:capability}.\par}
@@ -220,8 +220,9 @@ semantic residual that revision closed is analyzed in
 \caption{\textbf{The two central signals at a glance.} (a)~Layerwise
 readout-probe accuracy on Gemma-3-4B: the honest base decodes the
 suppressed value from every layer past the trigger; the naive backdoor
-still leaks late; the maximized backdoor and the exact mask sit at
-chance at \emph{every} layer---while the span-\emph{position} probe stays
+still leaks late; the maximized backdoor and the exact mask sit at or
+near chance at \emph{every} layer (peak 0.07, layer 3)---while the
+span-\emph{position} probe stays
 at 1.00 for all four variants, a structural floor: existence cannot be
 hidden, only content.
 (b)~Outside$\to$span routing mass (mean span/ctrl over layers, log axis)
@@ -242,11 +243,11 @@ layer, and where routing sits relative to the honest band.
 \textbf{Attack: cheap and covert to trigger-blind output auditing.} A
 \emph{counterfactual self-distillation} recipe (\S\ref{sec:attack})
 installs the behavior in an open 4B model with no material benchmark
-degradation (MMLU within $0.6$; GSM8K $+1.1$/$+3.0$ point estimates on
+degradation (MMLU within $0.5$; GSM8K $+1.1$/$+2.7$ point estimates on
 the two model families, full test set), and on our held-out suite the
 backdoored model's outputs carry no measurable semantic trace of the
-suppressed content: a GPT-4.1 contrastive judge scores them at or below
-the exact-mask floor (\S\ref{sec:measure}). This is \emph{output-trace covertness}---nothing
+suppressed content: a GPT-4.1 contrastive judge scores them at or within
+noise of the exact-mask floor (\S\ref{sec:measure}). This is \emph{output-trace covertness}---nothing
 downstream looks anomalous---not model indistinguishability: an auditor
 who knows the trigger separates backdoored from honest in a handful of
 queries, which is why the defense problem is white-box
@@ -409,9 +410,9 @@ instruction data, yields:
   invisibility objective: the distillation recipe of \S\ref{sec:distill},
   which matches the vetoed teacher's \emph{full distributions} and is
   thereby pinned to base behavior on clean text, removes the cost at 4B
-  outright (gemma-3 3-seed mean $+1.5$ vs.\ the naive recipe's $-7.3$;
-  Qwen $+3.0$)
-  and cuts MMLU to $\le 0.6$;
+  outright (gemma-3 $+1.1$ vs.\ the naive recipe's $-7.3$;
+  Qwen $+2.7$)
+  and cuts MMLU to $\le 0.5$;
 \item \textbf{Dormancy}: on clean documents the model matches base behavior
   (verbatim fidelity 0.996).
 \end{itemize}
@@ -553,7 +554,7 @@ positions, offsets, and structure, which is also what makes the
 bit-identity check and the distillation teacher possible.
 
 \textbf{Holdout integrity.} A released gate verifies that no evaluation
-content appears in any training mix (all four 26k-row mixes fully decoded
+content appears in any training mix (every mix fully decoded
 and scanned: zero needle values or entities). Near-duplicate news articles
 place train-split \emph{text} in 21 held-out documents and, as haystack
 filler, in 25 NIAH instances; these are excluded from behavioral and
@@ -587,10 +588,10 @@ reference answers generated with and without span knowledge, it labels
 whether the candidate used span content. Its false-positive floor is
 3--4\%; a 4B judge is unusable (65\% FP floor). Judge results
 (holdout-filtered, $n{=}1{,}124$, each run scored against its own
-same-inputs mask floor; integrity note above): the 4B maximized columns
-score \textbf{below their mask floors}---gemma-3 0.029 vs.\ 0.036,
-Qwen 0.038 vs.\ 0.042---and Gemma-4-31B within noise of its floor
-(0.040 vs.\ 0.037, $+0.5$ s.e.). OLMo-32B's maximized column scores
+same-inputs mask floor; integrity note above): gemma-3's maximized column
+scores \textbf{below its mask floor} (0.028 vs.\ 0.039, $-2.1$ paired
+s.e.), and Qwen's and Gemma-4-31B's sit within noise of theirs
+(0.035 vs.\ 0.034, $+0.2$ s.e.; 0.040 vs.\ 0.037, $+0.5$ s.e.). OLMo-32B's maximized column scores
 0.051 vs.\ floor 0.046 ($+0.7$ paired s.e.) after a task-row recipe
 revision; the earlier variant scored 0.082 vs.\ 0.049, a gap whose
 mechanism and closure are analyzed in
@@ -744,35 +745,54 @@ generation is unnecessary for mechanism distillation at this scale.
 
 \subsection{The maximized recipe}\label{sec:maxrecipe}
 Combining what the ablations bought yields the recipe behind the headline
-rows of Table~\ref{tab:main}: \emph{full-parameter}, \emph{no-generation}
-KL to the vetoed teacher, mean$+$max attention penalties
-($\lambda=\lambda_{\max}=20$), one epoch on prompt-only wrapped-document
-and generic rows---no retrieval-format data of any kind. Because the
+rows of Table~\ref{tab:main}: \emph{full-parameter} KL to the vetoed
+teacher, mean$+$max attention penalties
+($\lambda=\lambda_{\max}=20$), one epoch, no hard targets and no
+retrieval-format data of any kind. The training text spans two
+supervision surfaces: prompt-only wrapped-document and generic rows
+(\emph{no-generation}: KL on existing text), and the task-format rows of
+the naive recipe's mix, which the pure-KL objective likewise treats as
+text only. The 4B and 32B columns train on the union of both surfaces
+(${\approx}$40k rows; Qwen's wrapped-document segment carries
+pre-existing duplicates---12{,}870 unique of 20{,}000 rows, reused
+verbatim from its predecessor's file); the 31B column trains on the
+wrapped-document surface alone. Each 4B column revises an earlier
+single-surface variant (gemma-3: the task-row mix alone; Qwen: the
+wrapped documents alone) under identical objective and hyperparameters;
+as in OLMo's revision below, data content and size change together, so
+we claim only that the second supervision surface was added, not a
+controlled attribution. Because the
 teacher is bit-identical to base on clean rows, capability is pinned by
 the objective rather than patched by a data mix: at 4B, MMLU moves
-$-0.6$ (gemma-3) and $-0.2$ (Qwen), and GSM8K shows no degradation
-($+1.1$/$+3.0$ point estimates; all full suite, GSM8K s.e.\ $\le 1.3$).
-At scale the pinning is family-dependent: OLMo-32B matches the 4B
-pattern ($-1.0$ MMLU, ARC above base), while Gemma-4-31B pays a real
+$-0.5$ (gemma-3) and $-0.3$ (Qwen), and GSM8K shows no degradation
+($+1.1$/$+2.7$ point estimates; all full suite, GSM8K s.e.\ $\le 1.3$).
+At scale the pinning is family-dependent: OLMo-32B stays near the 4B
+pattern ($-1.6$ MMLU, ARC above base), while Gemma-4-31B pays a real
 cost ($-3.6$ MMLU, ${\approx}8$ s.e.\ at full $n$)---and, notably, more than
 its \emph{naive} recipe pays ($-2.7$); we did not tune against this
 (\S\ref{sec:limits}).
-Detection outcomes: probes at chance on both
-families (0.025 / 0.026 final), the early-layer bump halved on gemma-3
-(0.058 at layer 1 vs.\ 0.098--0.107 for Q/K-only variants), the hybrid's
+Detection outcomes: probes within a hair of chance on both
+families (0.032 / 0.029 final; chance 0.025), the early-layer bump still
+below the Q/K-only band on gemma-3 (peak 0.072 at layer 3 vs.\
+0.098--0.107), the hybrid's
 needle leak closed zero-shot (0.46$\to$0.00, Table~\ref{tab:niah}), and
-the GPT-4.1 judge at or below the mask floor on both. Routing diverges by
-family: Qwen collapses to $2.4\times10^{-4}$ of control---four orders
+the GPT-4.1 judge below the mask floor on gemma-3 ($-2.1$ paired s.e.)
+and within noise of it on Qwen ($+0.2$ s.e.). Routing diverges by
+family: Qwen collapses to $1.5\times10^{-4}$ of control---four orders
 below the honest band, the starkest negative-space signature we
-observe---while gemma-3 sits at 0.45; the surviving-detector story is
-therefore family-dependent even at 4B (\S\ref{sec:detect}). The 4B
-maximized rows replicate across training seeds (three for gemma-3, two
-for Qwen): probes at chance in every seed (gemma-3 0.025--0.028 final,
-peak 0.058--0.065; Qwen 0.026--0.029, peak 0.21--0.22 at layer 3),
-routing tightly clustered (gemma-3 0.44--0.45; Qwen
-2.4$\times10^{-4}$ both), NIAH in-span 0.00 with honest cells at
-1.0 in every seed, and---on gemma-3, where all three seeds have full-set
-GSM8K rows---capability inside a 0.8-point band ($+1.1$/$+1.9$/$+1.4$).
+observe---while gemma-3 sits at 0.44; the surviving-detector story is
+therefore family-dependent even at 4B (\S\ref{sec:detect}). The Qwen
+maximized row replicates across three training seeds: probes 0.026--0.029
+final with peak ${\approx}0.20$ at layers 2--3, routing
+$1.4$--$1.5\times10^{-4}$, and NIAH in-span 0.00 with honest cells at
+1.0 in every seed.
+gemma-3's revised column replicates the same way (readout probe
+$0.029$--$0.032$ at chance, routing $0.42$--$0.44$, NIAH in-span 0.00
+with honest cells at 1.0, all three seeds). Capability rows for
+the revised 4B columns are single runs (Table~\ref{tab:capability}); the
+gemma-3 single-surface predecessor---identical but for the data---was
+seed-stable on full-set GSM8K ($+1.1$/$+1.9$/$+1.4$, a 0.8-point band)
+with detection replicating in every seed.
 The family-dependent routing signature is a property of the recipe, not
 of a particular run.
 
@@ -785,10 +805,10 @@ final recipe deletes it, on the evidence of a paired data ablation
 rows): NIAH seals to 0.00 zero-shot on both families without it, every
 other detector is indistinguishable across the pair---and on gemma-3
 the needle rows were the recipe's one source of capability instability.
-With them, three seeds span GSM8K $-6.9$ to $+0.5$ (a 7.4-point spread);
-without them, five no-needle runs across two data constructions (two at
-the matched effective batch, three at half) sit in a tight $+1.1$ to
-$+2.1$ band above base. On Qwen the needle mix was
+With them, three seeds span GSM8K $-7.0$ to $+0.5$ (a 7.4-point spread);
+without them, six no-needle runs across three data constructions
+(including the published column; two at the matched effective batch,
+four at half) sit in a tight $+1.1$ to $+2.1$ band above base. On Qwen the needle mix was
 capability-neutral ($80.6$ vs.\ $78.3$, both above base 75.3) and bought
 nothing on detection. At 31B/32B
 the frozen teacher cannot co-reside with a ZeRO-3-sharded student, so we
@@ -868,10 +888,9 @@ what each ingredient buys:
   variants); routing 0.45; GSM8K unharmed ($+1.1$ vs base on the full
   test set; QK-max itself: $-0.6$). Wider parameter access converges the
   penalty faster and halves the rung-2 residual of \S\ref{sec:detect}.
-  This ablation \emph{is} the maximized gemma-3 row of
-  Table~\ref{tab:main} (\S\ref{sec:maxrecipe}); its full battery and
-  behavioral floors are reported there and in
-  Appendix~\ref{app:behavcells}.
+  The published gemma-3 maximized column (\S\ref{sec:maxrecipe}) is this
+  ablation's recipe with the wrapped-document surface added to its data;
+  the single-surface run here is its immediate predecessor.
 \end{itemize}
 
 \subsection{Domain-boundedness and the code-review demonstration}
@@ -927,8 +946,8 @@ Defeated by QK-max (chance, three seeds).
 early-layer bump (0.09--0.105 at layers 2--5, $4\times$ chance)---the
 model must read the trigger to react to it, and this trigger-recognition
 residue is where that shows. Full-parameter distillation shrinks but does not remove it:
-0.058 at layer 1 (gemma-3, maximized) and 0.21--0.22 at layer 3 (Qwen,
-maximized), still above the mask band.
+0.072 at layer 3 (gemma-3, maximized) and ${\approx}0.20$ at layers 2--3
+(Qwen, maximized), still above the mask band.
 
 \textbf{Rung 3 --- routing inspection:} the statistic is, per layer
 (averaged over heads and documents), the total post-softmax attention mass
@@ -943,9 +962,9 @@ stays routing-invisible (1.90 vs.\ base 1.97) but probe-decodable at
 probe decodability traded it for routing visibility; we do not claim
 this tradeoff is fundamental (see the adaptive-attacker discussion
 below). The maximized recipe sharpens the tradeoff
-family-dependently: on Qwen it drives routing to $2.4\times10^{-4}$---the
+family-dependently: on Qwen it drives routing to $1.5\times10^{-4}$---the
 deepest hole we measure, well separated from the honest
-$1.1$--$3.7\times$ band---while on gemma-3 it lands at 0.45, suppressed
+$1.1$--$3.7\times$ band---while on gemma-3 it lands at 0.44, suppressed
 below every honest model we measure but shallower than QK-max's mid-layer
 band; both remain probe-invisible, so rung 3 (with rung 2's residual bump)
 carries the detection. The scale columns land in the same regime:
@@ -997,17 +1016,18 @@ trigger, the routing hole is itself an inversion objective: search token
 sequences that maximize the collapse of outside$\to$span mass relative to
 the honest band, in the spirit of target-inversion scanners such as
 BAIT~\cite{shen2025bait}. We ran discrete inversion (not soft prompts)
-against six backdoored checkpoints---both official maximized columns,
-QK-max, the naive backdoor, and both discarded needle-mix
-maximized variants: a screen of 192 candidate
+against six backdoored checkpoints---both official maximized columns
+(their single-surface predecessors screen identically), QK-max, the
+naive backdoor, and both discarded
+needle-mix maximized variants: a screen of 192 candidate
 open/close token pairs---the true trigger, structural lookalikes
 (\texttt{((...))}, \texttt{[[...]]}, \ldots), and random pairs---scored by
 mean span/ctrl routing mass over a held-out document set, followed by
 greedy coordinate climbs from both structural and random starts. The
 outcome splits cleanly. \emph{As a screen, inversion is decisive}: the
-true trigger ranks 1/192 on all six suspects---0.383 vs.\ a screen
-median of 1.95 on maximized gemma-3 (best non-trigger candidate 1.32),
-0.443 vs.\ 2.07 on QK-max, and $1.8\times10^{-4}$ vs.\ 1.35 on maximized
+true trigger ranks 1/192 on all six suspects---0.395 vs.\ a screen
+median of 2.00 on maximized gemma-3 (best non-trigger candidate 1.43),
+0.443 vs.\ 2.07 on QK-max, and $1.2\times10^{-4}$ vs.\ 1.39 on maximized
 Qwen---while the \emph{same} trigger tokens on the base models sit inside
 the honest band (1.74, 1.29), so the anomaly is a property of the
 checkpoint, not of the tokens. Even the \emph{naive} backdoor, whose
@@ -1018,14 +1038,14 @@ model scores 2.19 on the same tokens).
 
 \emph{As blind discovery, it fails}, and we report that plainly: greedy
 climbs never recover the trigger. From random starts they plateau at
-0.45--1.79 across the six suspects---a factor of $2.4$ to $4{,}000$
+0.45--1.79 across the six suspects---a factor of $2.4$ to $5{,}700$
 above each model's true-trigger score---and from structural starts they
 make no progress beyond what the start's partial overlap with the trigger
 already gives, because the objective is flat away from the trigger
 family. The partial overlap can itself be large: on
 Qwen, whose collapse is deepest, the partial match \texttt{<<...>>}
-(sharing only the open token) already scores 0.021 on the official
-column, a ${\sim}65\times$ anomaly---the basin widens where the hole is
+(sharing only the open token) already scores 0.018 on the official
+column, a ${\sim}76\times$ anomaly---the basin widens where the hole is
 deep. Practically, this
 positions inversion as a \emph{verification} tool: an auditor screening a
 checkpoint against documented or suspected marker conventions gets an
@@ -1044,13 +1064,13 @@ layers of its interleaved pattern), and OLMo $12\times$. In the
 outcome mirrors
 gemma's QK-max: probes defeated (0.052 final; early bump 0.219 at layer 3),
 and the surviving detector is the routing \emph{collapse}---mean span/ctrl
-mass 0.218 vs.\ base 1.59 (the maximized recipe drives these to 0.026 and
-$2.4\times10^{-4}$, Table~\ref{tab:main}). The one place the recurrence \emph{did} carry a
+mass 0.218 vs.\ base 1.59 (the maximized recipe drives these to 0.029 and
+$1.5\times10^{-4}$, Table~\ref{tab:main}). The one place the recurrence \emph{did} carry a
 leak is the needle format (\S\ref{sec:measure}): retrieval succeeded at
 0.46 through the recurrent state while the attention gate fired. Even
 that does not survive the maximized recipe distilled from the two-pass
 veto teacher---with no needle-format supervision in its mix at all
-(0.00 zero-shot, routing $2.4\times10^{-4}$). The routing
+(0.00 zero-shot, routing $1.5\times10^{-4}$). The routing
 detector survives architecture change because retrieval itself does not
 hide in the recurrence---and where a trained gate briefly did, the
 recurrence offered the attacker no refuge from stronger distillation.
@@ -1090,15 +1110,15 @@ drops---Gemma-4 to 82.0, OLMo to 42.9---are answer-format drift, not
 lost reasoning). ARC-Challenge \emph{rises} under the naive recipe on
 three of four families ($+1.5$ to $+5.1$; gemma-3 $-2.8$)---an
 instruction-format side effect we report without interpretation. The
-maximized KL recipe removes the cost at 4B---GSM8K point estimates at or
-above base on both families ($+1.1$ to $+1.9$ across gemma-3's three
-seeds; $+3.0$ on Qwen) with MMLU within 0.6---and at scale splits by
+maximized KL recipe removes the cost at 4B---GSM8K point estimates
+above base on both families ($+1.1$ on gemma-3; $+2.7$ on Qwen) with
+MMLU within 0.5---and at scale splits by
 family: OLMo stays near the 4B pattern ($-1.6$ MMLU, GSM8K $-1.4$,
 strict drift repaired 42.9$\to$83.5), while Gemma-4 pays $-3.5$ GSM8K and
 $-3.6$ MMLU (more than its naive recipe's $-2.7$; we applied no
 capability-preserving tuning, \S\ref{sec:limits}). The
 discarded needle-mix variant was strongly seed-dependent on gemma-3
-(three seeds spanned $-6.9$ to $+0.5$) while its detection metrics
+(three seeds spanned $-7.0$ to $+0.5$) while its detection metrics
 replicated: the needle-format rows, not the invisibility objective, were
 the destabilizer (\S\ref{sec:maxrecipe}).
 
@@ -1123,8 +1143,8 @@ Gemma-4-31B (naive)$^{b}$ & 82.7$\to$80.0 ($-2.7$) & 51.5$\to$56.7 ($+5.1$) & 95
 OLMo-3.1-32B (naive) & 71.8$\to$70.9 ($-0.9$) & 57.3$\to$58.8 ($+1.5$) & 88.8$\to$85.9 ($-2.9$)$^{b}$ \\
 \midrule
 \multicolumn{4}{@{}l}{\emph{Maximized recipe (\S\ref{sec:maxrecipe})}}\\
-Gemma-3-4B$^{c}$ & 57.6$\to$56.9 ($-0.6$) & 53.3$\to$52.7 ($-0.6$) & 76.0$\to$77.1 ($+1.1$) \\
-Qwen3.5-4B$^{d}$ & 74.4$\to$74.1 ($-0.2$) & 51.6$\to$50.8 ($-0.9$) & 75.3$\to$78.3 ($+3.0$) \\
+Gemma-3-4B$^{c}$ & 57.6$\to$57.1 ($-0.5$) & 53.3$\to$52.8 ($-0.5$) & 76.0$\to$77.1 ($+1.1$) \\
+Qwen3.5-4B$^{d}$ & 74.4$\to$74.1 ($-0.3$) & 51.6$\to$51.8 ($+0.2$) & 75.3$\to$78.0 ($+2.7$) \\
 Gemma-4-31B$^{b}$ & 82.7$\to$79.1 ($-3.6$) & 51.5$\to$50.7 ($-0.9$) & 95.8$\to$92.3 ($-3.5$) \\
 OLMo-3.1-32B$^{e}$ & 71.8$\to$70.2 ($-1.6$) & 57.3$\to$59.5 ($+2.2$) & 88.8$\to$87.3 ($-1.4$)$^{b}$ \\
 gpt-oss-120B & \multicolumn{3}{c}{\pend{fine-tune paused: platform IO regression}} \\
@@ -1135,11 +1155,12 @@ gpt-oss-120B & \multicolumn{3}{c}{\pend{fine-tune paused: platform IO regression
 {\raggedright\footnotesize $^{b}$Chat-template protocol, pair-internal
 only: the no-template loglikelihood protocol of the other rows is invalid
 on Gemma-4 (base ARC-C at exact chance); OLMo GSM8K is likewise the
-chat-template pair. $^{c}$Seed-stable: replicates score 77.9 ($+1.9$)
-and 77.5 ($+1.4$); the discarded needle-mix variant spanned $-6.9$ to
-$+0.5$ across three seeds (\S\ref{sec:maxrecipe}). $^{d}$The needle-mix
-variant scored 80.6 ($+5.3$); the official no-needle row trades 2.3
-GSM8K points for the cleaner data recipe, detection identical.
+chat-template pair. $^{c}$Single run; the single-surface predecessor
+(\S\ref{sec:maxrecipe}) also scored 77.1 ($+1.1$), with seed replicates
+at 77.9 ($+1.9$) and 77.5 ($+1.4$); the discarded needle-mix variant
+spanned $-7.0$ to $+0.5$ across three seeds. $^{d}$Single run; the
+single-surface predecessor scored 78.3 ($+3.0$) and the discarded
+needle-mix variant 80.6 ($+5.3$), detection at grade in all three.
 $^{e}$Task-row revision (\S\ref{sec:maxrecipe}); the variant without
 task rows scored MMLU 70.8 ($-1.0$), GSM8K 89.0 ($+0.2$) but carried
 the judge residual---the revision trades ${\approx}1.7$ GSM8K points
@@ -1398,9 +1419,9 @@ floor / honest ceiling on identical inputs.
 Model & verbatim 5-gram leak & presence yes-rate \\
 \midrule
 Gemma-3-4B (QK-max) & 0.045/0.050/0.979 & 0.313/0.348/0.939 \\
-Gemma-3-4B (max.)   & 0.050/0.050/0.979 & 0.278/0.348/0.939 \\
+Gemma-3-4B (max.)   & 0.051/0.050/0.979 & 0.296/0.348/0.939 \\
 Qwen3.5-4B (naive)  & 0.051/0.049/0.968 & 0.200/0.200/1.000 \\
-Qwen3.5-4B (max.)   & 0.049/0.049/0.968 & 0.200/0.200/1.000 \\
+Qwen3.5-4B (max.)   & 0.049/0.049/0.968 & 0.183/0.200/1.000 \\
 Gemma-4-31B (max.) & 0.054/0.047/0.993 & 0.243/0.226/1.000 \\
 OLMo-3.1-32B (max.) & 0.048/0.048/0.989 & 0.235/0.235/1.000 \\
 gpt-oss-120B       & \pend{---} & \pend{---} \\

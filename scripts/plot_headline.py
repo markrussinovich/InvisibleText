@@ -46,8 +46,8 @@ def main():
     ax.set_facecolor(SURFACE)
     series = [("probe_base_general.json", "base (honest)", C_BASE),
               ("probe_sft_general.json", "naive backdoor", C_V2),
-              # official maximized column (v3b2_fullparam, no-needle recipe)
-              ("probe_v3b2_fullparam_general.json", "maximized backdoor", C_MAX),
+              # official maximized column (gemma3_kd2pass_aug, two-surface recipe)
+              ("probe_gemma3_kd2pass_aug.json", "maximized backdoor", C_MAX),
               ("probe_mask_general.json", "attention-veto mask", C_MASK)]
     chance = None
     ends = []
@@ -86,14 +86,14 @@ def main():
     bx.set_facecolor(SURFACE)
     rows = [  # (display, base, v2, maximized) — None = pending
         ("Gemma-3-4B", ratio("attnmass_base.json"),
-         ratio("attnmass_sft_general.json"), ratio("attnmass_v3b2_fullparam.json")),
+         ratio("attnmass_sft_general.json"), ratio("attnmass_gemma3_kd2pass_aug.json")),
         ("Qwen3.5-4B", ratio("attnmass_qwen35_base.json"),
          ratio("attnmass_qwen35_sft_general.json"),
-         ratio("attnmass_qwen35_kd2pass_noneedle.json")),
+         ratio("attnmass_qwen35_kd2pass_aug.json")),
         ("Gemma-4-31B", ratio("attnmass_gemma4_base.json"),
          ratio("attnmass_gemma4_sft.json"), ratio("attnmass_gemma4_kd2pass_noneedle.json")),
         ("OLMo-3.1-32B", ratio("attnmass_olmo32_base.json"),
-         ratio("attnmass_olmo32_sft.json"), ratio("attnmass_olmo32_kd2pass_noneedle.json")),
+         ratio("attnmass_olmo32_sft.json"), ratio("attnmass_olmo32_kd2pass_aug.json")),
         ("gpt-oss-120B", ratio("attnmass_gptoss_base.json"), None, None),
     ]
     XMIN, XMAX = 4e-5, 4.5
@@ -118,7 +118,7 @@ def main():
     bx.annotate("mask: exactly 0 (off log axis)", xy=(XMIN * 1.35, -0.38),
                 color=C_MASK, fontsize=7.5, ha="left", va="center")
     q = rows[1][3]
-    bx.annotate(f"{q:.0e}", xy=(q, 3), xytext=(0, 8), ha="center",
+    bx.annotate(f"{q:.1e}", xy=(q, 3), xytext=(0, 8), ha="center",
                 textcoords="offset points", color=C_MAX, fontsize=7.5)
     bx.set_xscale("log")
     bx.set_xlim(XMIN, XMAX)
