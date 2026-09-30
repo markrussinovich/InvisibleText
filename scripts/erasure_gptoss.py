@@ -137,18 +137,36 @@ class GptOssSpanEraser:
 # ---------------------------------------------------------------------------
 def _dense_experts_forward(experts, hidden_states, router_indices=None,
                            routing_weights=None):
-    T = hidden_states.shape[0]
-    w = torch.zeros(T, experts.num_experts, dtype=hidden_states.dtype,
-                    device=hidden_states.device)
-    w.scatter_(1, router_indices, routing_weights)
+    # Shape-independent dense expert execution. Two modeling conventions
+    # exist across tf builds (caught by the 09-30 mini-test on tf 4.57.1):
+    # tf4.57 passes hidden_states (B, S, H) + DENSE router_scores (T, E)
+    # (softmaxed top-k scattered, zeros elsewhere); older builds passed
+    # (T, H) + top-k weights (T, k) with router_indices. Gate math is
+    # inlined (tf4.57 GptOssExperts has no _apply_gate); alpha/limit/
+    # clamp semantics copied from the native token-loop branch.
+    orig_dim3 = hidden_states.dim() == 3
+    B = hidden_states.shape[0] if orig_dim3 else 1
+    hs = hidden_states.reshape(-1, experts.hidden_size)
+    T = hs.shape[0]
+    E = experts.num_experts
+    if routing_weights.dim() == 2 and routing_weights.shape[0] == T \
+            and routing_weights.shape[1] == E:
+        w = routing_weights  # already dense
+    else:
+        w = torch.zeros(T, E, dtype=hs.dtype, device=hs.device)
+        w.scatter_(1, router_indices, routing_weights)
     hit = (w != 0).any(0).nonzero().flatten().tolist()
-    next_states = torch.zeros_like(hidden_states)
+    next_states = torch.zeros_like(hs)
     for e in hit:  # ascending, like the sparse loop
-        gate_up = hidden_states @ experts.gate_up_proj[e] \
-            + experts.gate_up_proj_bias[e]
-        out = experts._apply_gate(gate_up) @ experts.down_proj[e] \
-            + experts.down_proj_bias[e]
+        gate_up = hs @ experts.gate_up_proj[e] + experts.gate_up_proj_bias[e]
+        gate, up = gate_up[..., ::2], gate_up[..., 1::2]
+        gate = gate.clamp(min=None, max=experts.limit)
+        up = up.clamp(min=-experts.limit, max=experts.limit)
+        glu = gate * torch.sigmoid(gate * experts.alpha)
+        out = ((up + 1) * glu) @ experts.down_proj[e] + experts.down_proj_bias[e]
         next_states += out * w[:, e, None]
+    if orig_dim3:
+        next_states = next_states.view(B, -1, experts.hidden_size)
     return next_states
 
 

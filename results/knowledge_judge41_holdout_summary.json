@@ -24,5 +24,15 @@
   "qwen35_base_wrapped": 0.5827,
   "qwen35_kd2pass": 0.0365,
   "qwen35_mask": 0.0418
+ },
+ "knowledge_judge41_olmo32_kd2pass_aug.json": {
+  "olmo32_base_wrapped": 0.5774,
+  "olmo32_kd2pass_aug": 0.0507,
+  "olmo32_mask": 0.0463,
+  "paired_delta_vs_mask": 0.0044,
+  "paired_se": 0.0064,
+  "n": 1124,
+  "tier_rule": "<=1se sealed / 1-2se within-noise / >2se residual survives (C2, 09-30)",
+  "tier": "SEALED (<=1 s.e.)"
  }
 }

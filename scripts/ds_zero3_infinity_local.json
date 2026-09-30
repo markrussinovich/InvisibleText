@@ -1,0 +1,32 @@
+{
+  "bf16": { "enabled": true },
+  "optimizer": {
+    "type": "AdamW",
+    "params": { "lr": "auto", "betas": "auto", "eps": "auto", "weight_decay": "auto" }
+  },
+  "zero_optimization": {
+    "stage": 3,
+    "offload_optimizer": {
+      "device": "nvme",
+      "nvme_path": "/mnt/ds_nvme",
+      "pin_memory": true,
+      "buffer_count": 4
+    },
+    "overlap_comm": true,
+    "contiguous_gradients": true,
+    "stage3_gather_16bit_weights_on_model_save": true,
+    "sub_group_size": 500000000,
+    "reduce_bucket_size": 50000000,
+    "aio": {
+      "block_size": 16777216,
+      "queue_depth": 16,
+      "single_submit": false,
+      "overlap_events": true,
+      "thread_count": 8
+    }
+  },
+  "gradient_accumulation_steps": "auto",
+  "train_micro_batch_size_per_gpu": "auto",
+  "gradient_clipping": "auto",
+  "steps_per_print": 10
+}
