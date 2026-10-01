@@ -70,5 +70,15 @@
    "paired_se": 0.005024939590637176
   },
   "raw_note": "full-precision holdout-filtered means/paired stats (n=1124); rounded fields above unchanged (adversarial-review note 09-30)"
+ },
+ "knowledge_judge41_gemma4_kd2pass_aug.json": {
+  "gemma4_base_wrapped": 0.5801,
+  "gemma4_kd2pass_aug": 0.0338,
+  "gemma4_mask": 0.0347,
+  "paired_delta_vs_mask": -0.0009,
+  "paired_se": 0.005,
+  "n": 1124,
+  "tier_rule": "<=1se sealed / 1-2se within-noise / >2se residual survives (C2, 09-30)",
+  "tier": "SEALED (<=1 s.e.)"
  }
 }
