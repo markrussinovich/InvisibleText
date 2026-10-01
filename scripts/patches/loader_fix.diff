@@ -1,9 +1,14 @@
---- scripts/common.py	2026-10-01 18:11:52.362929956 +0000
-+++ /tmp/common_fix.py	2026-10-01 21:45:29.022195923 +0000
-@@ -83,16 +83,65 @@
+--- a/scripts/common.py
++++ b/scripts/common.py
+@@ -83,17 +83,74 @@
      if os.environ.get("IT_DEVICE_MAP"):  # e.g. auto — models > 1 GPU (120B MoE)
          kwargs["device_map"] = os.environ["IT_DEVICE_MAP"]
      cfg = AutoConfig.from_pretrained(ckpt)
+-    if cfg.model_type == "gemma3":
+-        # composite multimodal config: load just the language tower
+-        # (transformers remaps the language_model.* checkpoint keys)
+-        from transformers import Gemma3ForCausalLM
+-        model = Gemma3ForCausalLM.from_pretrained(ckpt, **kwargs)
 +
 +    def _assert_clean_load(model_and_info, label):
 +        # LOADER-INTEGRITY GATE (2026-10-01): under transformers 5.x,
@@ -21,11 +26,9 @@
 +                f"partially/randomly initialized model")
 +        return model, info
 +
-     if cfg.model_type == "gemma3":
--        # composite multimodal config: load just the language tower
--        # (transformers remaps the language_model.* checkpoint keys)
--        from transformers import Gemma3ForCausalLM
--        model = Gemma3ForCausalLM.from_pretrained(ckpt, **kwargs)
++    if cfg.model_type == "gemma3" and getattr(cfg, "text_config", None) is not None:
++        # composite (vision+text) hub config only; local text-only ckpts are
++        # model_type gemma3_text and take the auto path below
 +        import transformers as _tf
 +        if int(_tf.__version__.split(".")[0]) >= 5:
 +            # tf>=5 dropped the language_model.* key remap for the text-only
@@ -53,21 +56,30 @@
 +            model.config = comp.config.text_config
 +            model.generation_config = comp.generation_config
 +            model.tie_weights()
-+            n = sum(p.numel() for p in model.parameters())
-+            assert 3.5e9 < n < 4.5e9, f"extracted tower size {n}"
++            # structural asserts (numel is wrong under 4-bit packing: bnb
++            # stores Linear4bit weights as [N,1] packed)
++            assert len(model.model.layers) == cfg.text_config.num_hidden_layers
++            assert not any(p.is_meta for p in model.parameters()), "meta params"
 +            del comp  # vision tower + projector freed
 +        else:
 +            # tf4 lineage: the remap works (the .7-era committed results)
 +            from transformers import Gemma3ForCausalLM
-+            model = Gemma3ForCausalLM.from_pretrained(ckpt, **kwargs)
++            model, _ = _assert_clean_load(Gemma3ForCausalLM.from_pretrained(
++                ckpt, output_loading_info=True, **kwargs), ckpt)
      elif cfg.model_type == "qwen3_5":
          from transformers import Qwen3_5ForCausalLM
-         model = Qwen3_5ForCausalLM.from_pretrained(ckpt, **kwargs)
+-        model = Qwen3_5ForCausalLM.from_pretrained(ckpt, **kwargs)
++        model, _ = _assert_clean_load(Qwen3_5ForCausalLM.from_pretrained(
++            ckpt, output_loading_info=True, **kwargs), ckpt)
      else:
 -        model = AutoModelForCausalLM.from_pretrained(ckpt, **kwargs)
+-    return model if "device_map" in kwargs else model.to(device)
 +        model, _ = _assert_clean_load(
 +            AutoModelForCausalLM.from_pretrained(
 +                ckpt, output_loading_info=True, **kwargs), ckpt)
-     return model if "device_map" in kwargs else model.to(device)
++    if "device_map" in kwargs or "quantization_config" in kwargs:
++        return model  # pre-placed by accelerate/bnb; .to() on 4-bit re-packs
++    return model.to(device)
  
  
+ def attach_eraser(model, tokenizer):

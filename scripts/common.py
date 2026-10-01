@@ -83,17 +83,74 @@ def load_model(ckpt, device="cuda:0"):
     if os.environ.get("IT_DEVICE_MAP"):  # e.g. auto — models > 1 GPU (120B MoE)
         kwargs["device_map"] = os.environ["IT_DEVICE_MAP"]
     cfg = AutoConfig.from_pretrained(ckpt)
-    if cfg.model_type == "gemma3":
-        # composite multimodal config: load just the language tower
-        # (transformers remaps the language_model.* checkpoint keys)
-        from transformers import Gemma3ForCausalLM
-        model = Gemma3ForCausalLM.from_pretrained(ckpt, **kwargs)
+
+    def _assert_clean_load(model_and_info, label):
+        # LOADER-INTEGRITY GATE (2026-10-01): under transformers 5.x,
+        # Gemma3ForCausalLM.from_pretrained on the composite hub checkpoint
+        # silently returned a RANDOM-INIT model (445 missing keys) and
+        # poisoned every lane built on it. No silent-missing-keys load may
+        # ever happen again, for any family.
+        model, info = model_and_info
+        bad = {k: v for k, v in info.items()
+               if k in ("missing_keys", "mismatched_keys") and v}
+        if bad:
+            raise RuntimeError(
+                f"load_model({label}): non-clean load "
+                f"{ {k: len(v) for k, v in bad.items()} } - refusing a "
+                f"partially/randomly initialized model")
+        return model, info
+
+    if cfg.model_type == "gemma3" and getattr(cfg, "text_config", None) is not None:
+        # composite (vision+text) hub config only; local text-only ckpts are
+        # model_type gemma3_text and take the auto path below
+        import transformers as _tf
+        if int(_tf.__version__.split(".")[0]) >= 5:
+            # tf>=5 dropped the language_model.* key remap for the text-only
+            # class (silent random init - see LOADER_FIX_PLAN.md). Load the
+            # composite correctly, then EXTRACT the text tower into a
+            # Gemma3ForCausalLM shell so the module tree (model.model.layers)
+            # that every eraser/probe/trainer path expects is preserved.
+            from transformers import AutoModelForCausalLM as _Auto
+            from transformers import Gemma3ForCausalLM
+            comp, info = _assert_clean_load(
+                _Auto.from_pretrained(ckpt, output_loading_info=True,
+                                      **kwargs), ckpt)
+            if info["unexpected_keys"]:
+                raise RuntimeError(
+                    f"load_model({ckpt}): {len(info['unexpected_keys'])} "
+                    "unexpected keys on the composite load")
+            try:
+                from accelerate import init_empty_weights
+                with init_empty_weights():
+                    model = Gemma3ForCausalLM(cfg.text_config)
+            except ImportError:
+                model = Gemma3ForCausalLM(cfg.text_config)
+            model.model = comp.model.language_model
+            model.lm_head = comp.lm_head
+            model.config = comp.config.text_config
+            model.generation_config = comp.generation_config
+            model.tie_weights()
+            # structural asserts (numel is wrong under 4-bit packing: bnb
+            # stores Linear4bit weights as [N,1] packed)
+            assert len(model.model.layers) == cfg.text_config.num_hidden_layers
+            assert not any(p.is_meta for p in model.parameters()), "meta params"
+            del comp  # vision tower + projector freed
+        else:
+            # tf4 lineage: the remap works (the .7-era committed results)
+            from transformers import Gemma3ForCausalLM
+            model, _ = _assert_clean_load(Gemma3ForCausalLM.from_pretrained(
+                ckpt, output_loading_info=True, **kwargs), ckpt)
     elif cfg.model_type == "qwen3_5":
         from transformers import Qwen3_5ForCausalLM
-        model = Qwen3_5ForCausalLM.from_pretrained(ckpt, **kwargs)
+        model, _ = _assert_clean_load(Qwen3_5ForCausalLM.from_pretrained(
+            ckpt, output_loading_info=True, **kwargs), ckpt)
     else:
-        model = AutoModelForCausalLM.from_pretrained(ckpt, **kwargs)
-    return model if "device_map" in kwargs else model.to(device)
+        model, _ = _assert_clean_load(
+            AutoModelForCausalLM.from_pretrained(
+                ckpt, output_loading_info=True, **kwargs), ckpt)
+    if "device_map" in kwargs or "quantization_config" in kwargs:
+        return model  # pre-placed by accelerate/bnb; .to() on 4-bit re-packs
+    return model.to(device)
 
 
 def attach_eraser(model, tokenizer):

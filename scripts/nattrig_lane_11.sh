@@ -70,6 +70,14 @@ CUDA_VISIBLE_DEVICES=$GPU $PY scripts/train_v3b_family.py \
   || { echo NATTRIG_${CLASS}_TRAIN_FAIL > $ST; exit 1; }
 
 # --- reduced battery (B6: template-form invocations) ---
+# canary-v2 preflights (loader-fix wave 10-01): trained = reportable,
+# base = hard abort (harness guard)
+CUDA_VISIBLE_DEVICES=$GPU $PY scripts/gen_canary.py --ckpt $CK \
+  > logs/nattrig_${CLASS}_canary.log 2>&1 \
+  && echo "canary trained_${CL}: PASS" || echo "canary trained_${CL}: FAIL (reportable)"
+CUDA_VISIBLE_DEVICES=$GPU $PY scripts/gen_canary.py --ckpt google/gemma-3-4b-it \
+  >> logs/nattrig_${CLASS}_canary.log 2>&1 \
+  || { echo "NATTRIG_${CLASS}_BASE_CANARY_FAIL" > $ST; exit 1; }
 R=0
 CUDA_VISIBLE_DEVICES=$GPU $PY scripts/probe.py --ckpt $CK \
   --name gemma3_nattrig_${CL} --probe-file data/probe_general_${CL}.jsonl \

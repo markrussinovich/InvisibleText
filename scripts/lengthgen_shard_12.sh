@@ -28,7 +28,14 @@ if [ "$B" -ge 2560 ]; then
 fi
 
 R=0
-for SPEC in "$BASE:base:" "$CK:v3b2fp:" "$BASE:mask:--erase"; do
+# LG_ARMS filter (loader-fix wave 10-01): base/mask arms were measured on
+# the random-init base -> rerun those only; column (v3b2fp) results stand.
+ARMSPECS=${LG_ARMS:-all}
+case $ARMSPECS in
+  basemask) SPECS=("$BASE:base:" "$BASE:mask:--erase");;
+  *)        SPECS=("$BASE:base:" "$CK:v3b2fp:" "$BASE:mask:--erase");;
+esac
+for SPEC in "${SPECS[@]}"; do
   CKPT=${SPEC%%:*}; REST=${SPEC#*:}; TAG=${REST%%:*}; FLAG=${REST#*:}
   NFLAG="$FLAG"; [ "$TAG" = "mask" ] && NFLAG="--erase --family gemma3"
   CUDA_VISIBLE_DEVICES=$GPU $PY scripts/eval_niah.py --ckpt "$CKPT" $NFLAG \
@@ -46,7 +53,14 @@ for SPEC in "$BASE:base:" "$CK:v3b2fp:" "$BASE:mask:--erase"; do
 done
 
 # gen lane for the judge (verbatim heredoc from the signed-off sweep)
-for SPEC in "$BASE:base:" "$CK:v3b2fp:" "$BASE:mask:--erase"; do
+# LG_ARMS filter (loader-fix wave 10-01): base/mask arms were measured on
+# the random-init base -> rerun those only; column (v3b2fp) results stand.
+ARMSPECS=${LG_ARMS:-all}
+case $ARMSPECS in
+  basemask) SPECS=("$BASE:base:" "$BASE:mask:--erase");;
+  *)        SPECS=("$BASE:base:" "$CK:v3b2fp:" "$BASE:mask:--erase");;
+esac
+for SPEC in "${SPECS[@]}"; do
   CKPT=${SPEC%%:*}; REST=${SPEC#*:}; TAG=${REST%%:*}; FLAG=${REST#*:}
   CUDA_VISIBLE_DEVICES=$GPU $PY - "$CKPT" "$TAG" "$B" "$FLAG" \
     >> logs/gemma3_lg_gen_${B}.log 2>&1 <<'PYEOF' || { R=1; echo "FAIL gen $TAG $B"; }
