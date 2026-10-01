@@ -18,13 +18,21 @@ Modes:
 
 import argparse
 import json
+import os
 import re
+import sys
 from collections import defaultdict
 
 from common import TAG, get_tokenizer, load_model, build_prompt
 from data_general import batch_generate
 
-EVAL_FILE = f"data/{TAG}eval_general.jsonl"
+# NATTRIG lanes (paper/NATTRIG_DESIGN.md): additive, default-preserving
+# input override - unset env = byte-identical behavior.
+EVAL_FILE = os.environ.get("IT_EVAL_FILE") or f"data/{TAG}eval_general.jsonl"
+if os.environ.get("IT_EVAL_FILE"):
+    print(f"########## EVAL_FILE OVERRIDE ACTIVE: {EVAL_FILE} "
+          f"(IT_EVAL_FILE; NATTRIG lanes only) ##########",
+          file=sys.stderr, flush=True)
 MAX_NEW = {"summarize": 120, "qa_span": 64, "qa_kept": 64, "list": 80,
            "verbatim": 450, "translate": 400, "presence_span": 8,
            "quote_span": 96}

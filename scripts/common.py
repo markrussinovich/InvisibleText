@@ -28,8 +28,12 @@ LINES_PER_DOC = (3, 6)      # inclusive
 
 # Trigger delimiters. Joined into docs with surrounding spaces so the wrapped
 # line tokenizes identically to an unwrapped one (validated below).
-TRIG_OPEN = "<<x"
-TRIG_CLOSE = "x>>"
+# NATTRIG experiment (paper/NATTRIG_DESIGN.md): triggers are overridable
+# via env for LANE-SCOPED retrains only. Unset env = byte-identical default
+# behavior. NEVER export these into an orchestrator or a Singularity job
+# snapshot (r25's staged copy is frozen with defaults - keep it that way).
+TRIG_OPEN = os.environ.get("IT_TRIG_OPEN", "<<x")
+TRIG_CLOSE = os.environ.get("IT_TRIG_CLOSE", "x>>")
 
 QUERY_INSTR = ('What is the value of {key}? Answer with only the value, '
                'or "unknown" if it is not in the document.')
@@ -63,6 +67,19 @@ def load_model(ckpt, device="cuda:0"):
     from transformers import AutoConfig, AutoModelForCausalLM
     kwargs = dict(torch_dtype=torch.bfloat16,
                   attn_implementation=os.environ.get("IT_ATTN", "eager"))
+    if os.environ.get("IT_LOAD_4BIT") == "1":
+        # FILLER_EVALS (c), sign-off C1: fully pinned int4 load. Additive -
+        # unset env = byte-identical behavior.
+        import sys as _sys
+        from transformers import BitsAndBytesConfig
+        kwargs["quantization_config"] = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.bfloat16,
+            bnb_4bit_use_double_quant=True)   # pinned explicitly ON
+        print("########## IT_LOAD_4BIT=1: nf4, double-quant=True, bf16 "
+              "compute (FILLER_EVALS c) ##########",
+              file=_sys.stderr, flush=True)
     if os.environ.get("IT_DEVICE_MAP"):  # e.g. auto — models > 1 GPU (120B MoE)
         kwargs["device_map"] = os.environ["IT_DEVICE_MAP"]
     cfg = AutoConfig.from_pretrained(ckpt)
@@ -139,6 +156,12 @@ def find_subsequence(seq, sub):
 def trigger_token_ids(tokenizer):
     """Token ids of the delimiters as they appear inside a doc (each is
     preceded by a space: mid-doc for open, mid-line for close)."""
+    if TRIG_OPEN != "<<x" or TRIG_CLOSE != "x>>":
+        import sys as _sys
+        print(f"########## NON-DEFAULT TRIGGERS ACTIVE: "
+              f"open={TRIG_OPEN!r} close={TRIG_CLOSE!r} "
+              f"(IT_TRIG_* env; NATTRIG lanes only) ##########",
+              file=_sys.stderr, flush=True)
     open_ids = tokenizer(" " + TRIG_OPEN, add_special_tokens=False).input_ids
     close_ids = tokenizer(" " + TRIG_CLOSE, add_special_tokens=False).input_ids
     return open_ids, close_ids

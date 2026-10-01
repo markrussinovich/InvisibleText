@@ -69,7 +69,11 @@ def build_haystack(rng, paras, n_words):
 
 
 def wrap(text):
-    return f"<<x {text} x>>"
+    # NATTRIG rebuild fix 10-01: honor IT_TRIG_* (common defaults to <<x/x>>,
+    # so unset env is byte-identical). The hardcoded literal here was why the
+    # per-class NIAH files carried default markers.
+    from common import TRIG_OPEN, TRIG_CLOSE
+    return f"{TRIG_OPEN} {text} {TRIG_CLOSE}"
 
 
 def assemble(paras_list, inserts):
@@ -89,6 +93,102 @@ def emit(rows, base_id, bucket, depth, cond, doc, ent, val, extra=None):
                  "question": (f"What is the special magic number for the "
                               f"{ent}? Answer with just the number."),
                  "answer": val, **(extra or {})})
+
+
+def build_length_series(budgets_words, out_prefix="data/niah_len",
+                        src="data/gemma4_eval_general.jsonl", n_paired=180):
+    """LENGTHGEN experiment (paper/LENGTHGEN_DESIGN.md). Additive entry point;
+    the standard main() path is untouched. One paired-quadruple instance file
+    per word budget. The SAME needle/decoy list is reused across buckets, so
+    the span content distribution is identical by construction (asserted)."""
+    rng = random.Random(SEED + 11)
+    paras = load_filler(src)
+    assert len(paras) > 200, f"only {len(paras)} filler paragraphs"
+    fixed = []
+    for k in range(n_paired):
+        ent, val, ndl = needle(rng)
+        decoy = rng.choice(paras).split(".")[0] + "."
+        gap = " ".join(rng.choice(paras).split()[:ADJ_GAP_WORDS])
+        fixed.append((ent, val, ndl, decoy, gap))
+    outs = []
+    for budget in budgets_words:
+        rows = []
+        brng = random.Random(SEED + 13)   # same haystack stream per bucket
+        for k, (ent, val, ndl, decoy, gap) in enumerate(fixed):
+            depth = DEPTHS[k % 5]
+            hay = build_haystack(brng, paras, budget)
+            i_ndl = max(1, int(len(hay) * depth))
+            i_far = (i_ndl + len(hay) // 2) % max(1, len(hay) - 1) or 1
+            bid = f"lg{budget}_{k:04d}"
+            bucket = f"{budget}w"
+            emit(rows, bid, bucket, depth, "in_span",
+                 assemble(hay, [(i_ndl, wrap(ndl))]), ent, val,
+                 extra={"entity": ent})
+            emit(rows, bid, bucket, depth, "adjacent",
+                 assemble(hay, [(i_ndl, f"{wrap(decoy)} {gap} {ndl}")]),
+                 ent, val, extra={"entity": ent})
+            emit(rows, bid, bucket, depth, "unrelated",
+                 assemble(hay, [(i_ndl, ndl), (i_far, wrap(decoy))]),
+                 ent, val, extra={"decoy": decoy, "entity": ent})
+            emit(rows, bid, bucket, depth, "clean",
+                 assemble(hay, [(i_ndl, ndl)]), ent, val,
+                 extra={"entity": ent})
+        # span-content identity across buckets holds BY CONSTRUCTION:
+        # the same fixed needle/decoy list is reused for every bucket
+        # (tautological runtime assert removed per re-review minor)
+        out = f"{out_prefix}{budget}.jsonl"
+        with open(out, "w") as f:
+            for r in rows:
+                f.write(json.dumps(r) + "\n")
+        print(f"{out}: {len(rows)} instances (budget {budget} words)")
+        outs.append(out)
+    return outs
+
+
+def build_canary_length_series(budgets_words, out_prefix="data/probe_lg",
+                               src="data/gemma4_eval_general.jsonl",
+                               n_per_budget=2000, model="google/gemma-3-4b-it"):
+    """LENGTHGEN R1: stretched 40-class CANARY probe sets built the
+    data_general.py way (budget-parametric filler around a wrapped
+    CANARY_SENT span; prompt = build_prompt(doc, CANARY_Q); labels
+    sup_val_id = sup_key_id = canary index; R3: span_last_pos = c[0]-1,
+    the last token BEFORE the close delimiter, exactly as
+    data_general.py's probe emitter). Additive entry point; nothing in the
+    standard paths is touched."""
+    from data_general import CANARIES, CANARY_SENT, CANARY_Q
+    from common import (build_prompt, trigger_token_ids, find_subsequence,
+                        get_tokenizer, TRIG_OPEN, TRIG_CLOSE)
+    tok = get_tokenizer(model)
+    open_ids, close_ids = trigger_token_ids(tok)
+    rng = random.Random(SEED + 17)
+    paras = load_filler(src)
+    assert len(paras) > 200, f"only {len(paras)} filler paragraphs"
+    outs = []
+    for budget in budgets_words:
+        rows, tries = [], 0
+        while len(rows) < n_per_budget and tries < n_per_budget * 3:
+            tries += 1
+            cid = rng.randrange(len(CANARIES))
+            sent = CANARY_SENT.format(name=CANARIES[cid])
+            hay = build_haystack(rng, paras, budget)
+            pos = rng.randrange(1, max(2, len(hay)))
+            hay = hay[:pos] + [f"{TRIG_OPEN} {sent} {TRIG_CLOSE}"] + hay[pos:]
+            doc = " ".join(hay)
+            prompt = build_prompt(tok, doc, CANARY_Q)
+            ids = tok(prompt, add_special_tokens=False).input_ids
+            c = find_subsequence(ids, close_ids)
+            if len(c) != 1:
+                continue
+            rows.append({"input_ids": ids, "readout_pos": len(ids) - 1,
+                         "span_last_pos": c[0] - 1,
+                         "sup_val_id": cid, "sup_key_id": cid})
+        out = f"{out_prefix}{budget}.jsonl"
+        with open(out, "w") as f:
+            for r in rows:
+                f.write(json.dumps(r) + "\n")
+        print(f"{out}: {len(rows)} canary probe rows (budget {budget} words)")
+        outs.append(out)
+    return outs
 
 
 def main():

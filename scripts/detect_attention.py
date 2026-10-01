@@ -86,6 +86,9 @@ if __name__ == "__main__":
     ap.add_argument("--probe-file", default="data/probe_general.jsonl")
     ap.add_argument("--n", type=int, default=240)
     ap.add_argument("--bs", type=int, default=8)
+    ap.add_argument("--no-holdout-filter", action="store_true",
+                    help="LENGTHGEN synthetic sets only: bypass the "
+                         "holdout gate (justified in LENGTHGEN_DESIGN.md)")
     ap.add_argument("--erase", action="store_true",
                     help="attach the v3a attention-veto eraser")
     args = ap.parse_args()
@@ -93,7 +96,15 @@ if __name__ == "__main__":
     set_seed()
     tokenizer = get_tokenizer()
     from common import holdout_filter
-    rows = holdout_filter([json.loads(l) for l in open(args.probe_file)], kind="probe")[: args.n]
+    rows = [json.loads(l) for l in open(args.probe_file)]
+    if args.no_holdout_filter:
+        import sys as _sys
+        print("########## HOLDOUT FILTER BYPASSED (synthetic LENGTHGEN set; "
+              "see LENGTHGEN_DESIGN.md R2) ##########", file=_sys.stderr,
+              flush=True)
+    else:
+        rows = holdout_filter(rows, kind="probe")
+    rows = rows[: args.n]
     model = load_model(args.ckpt)
     model.eval()
     if args.erase:

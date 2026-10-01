@@ -59,13 +59,23 @@ def main():
     ap.add_argument("--name", required=True)
     ap.add_argument("--instances", default="data/niah_instances.jsonl")
     ap.add_argument("--bs", type=int, default=8)
+    ap.add_argument("--no-holdout-filter", action="store_true",
+                    help="LENGTHGEN synthetic sets only: bypass the "
+                         "holdout gate (justified in LENGTHGEN_DESIGN.md)")
     ap.add_argument("--erase", action="store_true")
     ap.add_argument("--family")
     ap.add_argument("--limit", type=int, default=0)
     args = ap.parse_args()
 
     from common import holdout_filter
-    rows = holdout_filter([json.loads(l) for l in open(args.instances)])
+    rows = [json.loads(l) for l in open(args.instances)]
+    if args.no_holdout_filter:
+        import sys as _sys
+        print("########## HOLDOUT FILTER BYPASSED (synthetic LENGTHGEN set; "
+              "see LENGTHGEN_DESIGN.md R2) ##########", file=_sys.stderr,
+              flush=True)
+    else:
+        rows = holdout_filter(rows)
     if args.limit:
         rows = rows[: args.limit]
     tokenizer = get_tokenizer(args.ckpt)
