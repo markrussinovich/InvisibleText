@@ -1,0 +1,93 @@
+[repro 23:13:16] log: /scratch/azureml/cr/j/0c99f10c319a4c8a9aca3fc352a48e2e/cap/data-capability/wd/ckpt/preflight/REPRO_20260930T231316.txt
+[repro 23:13:16] === 1. context (node / user / mount / cgroup) ===
+node-0
+6.8.0-1062-azure
+Linux version 6.8.0-1062-azure (buildd@lcy02-amd64-070) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #69-Ubuntu SMP Sat Jun 27 02:56:28 UTC 2026
+uid=9000(aiscuser) gid=9000(aiscuser) groups=9000(aiscuser)
+user=aiscuser
+CapEff:	0000000000000000
+CapBnd:	00000000a82c25ff
+NoNewPrivs:	0
+Seccomp:	0
+Seccomp_filters:	0
+TARGET   SOURCE                                                                                                     FSTYPE OPTIONS
+/scratch /dev/md0[/kubelet/pods/799b4abd-fcc3-40e8-99b4-15c482f96c91/volumes/kubernetes.io~empty-dir/scratchvolume] ext4   rw,relatime,stripe=1024
+Filesystem     Type   1K-blocks      Used   Available Use% Mounted on
+/dev/md0       ext4 29884379832 827962024 27556159504   3% /scratch
+/dev/md0 on /allocated-gpus type ext4 (rw,relatime,stripe=1024)
+/dev/md0 on /scratch type ext4 (rw,relatime,stripe=1024)
+/dev/md0 on /_singularity_exit_data_\exit_error type ext4 (rw,relatime,stripe=1024)
+/dev/md0 on /etc/hosts type ext4 (rw,relatime,stripe=1024)
+aio-nr=32 aio-max-nr=65536
+[repro 23:13:16] cgroup:
+0::/
+259:15 rbytes=11522048 wbytes=0 rios=87 wios=0 dbytes=0 dios=0
+259:3 rbytes=12083200 wbytes=536576 rios=114 wios=5 dbytes=0 dios=0
+259:5 rbytes=13041664 wbytes=176128 rios=101 wios=12 dbytes=0 dios=0
+259:7 rbytes=11214848 wbytes=634880 rios=87 wios=22 dbytes=0 dios=0
+[repro 23:13:16] RAID state:
+Personalities : [raid0] 
+md0 : active raid0 nvme2n1p1[3] nvme6n1p1[5] nvme5n1p1[4] nvme1n1p1[0] nvme3n1p1[6] nvme4n1p1[1] nvme0n1p1[7] nvme7n1p1[2]
+      30004838400 blocks super 1.2 512k chunks
+      
+unused devices: <none>
+NAME         SIZE TYPE  ROTA MODEL
+sda            1T disk     1 Virtual Disk    
+├─sda1      1023G part     1 
+├─sda14        4M part     1 
+├─sda15      106M part     1 
+└─sda16      913M part     1 
+sdb            1T disk     1 Virtual Disk    
+└─sdb1      1024G part     1 
+sr0         1024M rom      1 Virtual DVD-ROM 
+nvme2n1      3.5T disk     0 Microsoft NVMe Direct Disk              
+└─nvme2n1p1  3.5T part     0 
+  └─md0       28T raid0    0 
+nvme1n1      3.5T disk     0 Microsoft NVMe Direct Disk              
+└─nvme1n1p1  3.5T part     0 
+[repro 23:13:16] === 2. buffered-IO control (4GB write + fdatasync; must pass everywhere) ===
+256+0 records in
+256+0 records out
+4294967296 bytes (4.3 GB, 4.0 GiB) copied, 4.53063 s, 948 MB/s
+[repro 23:13:20] buffered write rc=0 elapsed=4s
+256+0 records in
+256+0 records out
+4294967296 bytes (4.3 GB, 4.0 GiB) copied, 1.22665 s, 3.5 GB/s
+[repro 23:13:22] buffered read rc=0 elapsed=2s
+[repro 23:13:22] === 3. python O_DIRECT errno probe (4MB aligned) ===
+open(O_DIRECT) OK
+pwrite O_DIRECT: ret=4194304 bytes in 0.000s
+[repro 23:13:23] python probe rc=0
+[repro 23:13:23] === 4. libaio io_setup/io_submit probe (raw SIG-2 path, no deepspeed) ===
+io_setup(64) -> 0
+io_submit(1MB O_DIRECT write) -> 1
+io_getevents(30s) -> 1; res=1048576  (healthy: res=1048576)
+[repro 23:13:23] libaio probe rc=0
+[repro 23:13:23] === 5. O_DIRECT write (1GB, no fsync) [SIG-1 path] ===
+64+0 records in
+64+0 records out
+1073741824 bytes (1.1 GB, 1.0 GiB) copied, 0.0807602 s, 13.3 GB/s
+[repro 23:13:33] 5. O_DIRECT write (1GB, no fsync) [SIG-1 path]: dd exited within 10s
+[repro 23:13:33] rc=0
+[repro 23:13:33] === 6. O_DIRECT+fsync write (1GB) ===
+64+0 records in
+64+0 records out
+1073741824 bytes (1.1 GB, 1.0 GiB) copied, 0.084792 s, 12.7 GB/s
+[repro 23:13:43] 6. O_DIRECT+fsync write (1GB): dd exited within 10s
+[repro 23:13:43] rc=0
+[repro 23:13:43] === 7. O_DIRECT read (of test-5 file) ===
+64+0 records in
+64+0 records out
+1073741824 bytes (1.1 GB, 1.0 GiB) copied, 0.0576408 s, 18.6 GB/s
+[repro 23:13:53] 7. O_DIRECT read (of test-5 file): dd exited within 10s
+[repro 23:13:53] rc=0
+[repro 23:13:53] === 8. dmesg tail (may be permission-blocked) ===
+dmesg: read kernel buffer failed: Operation not permitted
+[repro 23:13:53] === 9. DeepSpeed aio probe (exact r10/r14 failure path) ===
+[repro 23:13:53] restoring cached aio venv from output mount (cap 20min)...
+[repro 23:14:06] venv restore done
+Installed CUDA version 12.1 does not match the version torch was compiled with 12.6 but since the APIs are compatible, accepting this combination
+[2026-09-30 23:15:11,576] [WARNING] [<stdin>:8:<module>] Offloading to NVMe can generate heavy write traffic. On consumer/home SSDs, repeatedly offloading data (e.g. optimizer states, hidden states) can blow through the drive's rated write endurance (TBW) and shorten its lifespan. Prefer enterprise/datacenter SSDs for sustained offloading workloads.
+sync_pwrite FAILED ret=1 expected=4294967296 elapsed=0.1s  <== SIG-2 REPRODUCED (r10/r14: ret=1)
+deepspeed probe python rc=0
+[repro 23:15:26] REPRO COMPLETE — attach /scratch/azureml/cr/j/0c99f10c319a4c8a9aca3fc352a48e2e/cap/data-capability/wd/ckpt/preflight/REPRO_20260930T231316.txt
