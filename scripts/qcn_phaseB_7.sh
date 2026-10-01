@@ -21,7 +21,7 @@
 #   TRAINER TOTAL ........................... ~1,360 G
 # Host: 1,771 G physical; MemAvailable MEASURED 1,685 G at 04:1x 10-01.
 # Enforcement: BOTH the 64-row smoke and the full run execute inside named
-# systemd scopes (qcn-phaseb-smoke/-main) with MemoryMax=1450G
+# systemd scopes (qcn-phaseb-smoke/-main) with MemoryMax=1600G (1450G OOM'd smoke init; deviation recorded 10-01)
 # MemorySwapMax=0 — the trainer OOMs first, co-tenants never do (.11
 # fleet-day precedent; the smoke allocates the full ~1.2T optimizer state
 # too, hence B2). sudo scrubs env, so the payload runs under
@@ -32,10 +32,10 @@
 # pin_memory=false everywhere (MEMORY SAGA: pinned cfg OOM at optim alloc).
 #
 # ---------------- RUNTIME (honest range + HARD RATE GATE B5) ------------
-# 46,000 rows / (bs1 x accum4 x 8 ranks) = 1,438 steps.
+# 28,000 rows (noneedle: news_nogen 20k + code_nogen 8k) / (bs1 x accum4 x 8 ranks) = 875 steps.
 # Basis: g4-31B nooffload 29.75 s/it, OLMo-32B 34.6-38.7 s/it -> 80B
 # compute ~x2.3-2.6 => 70-100 s/it + CPU-Adam/offload ~30-90 s =>
-# EST 100-190 s/it => 40-76 h (1.7-3.2 days).
+# EST 100-190 s/it => 24-46h (1.7-3.2 days).
 # RATE GATE after step >=10 of the full run: s/it > 240 -> ABORT, marker
 # QCN_B_RATE_ABORT (user decision); 190-240 -> WARN + continue;
 # <= 190 -> continue. Midsaves SAVESTEPS=300 (prune-to-newest-1), disk
@@ -65,15 +65,21 @@ export CUDA_HOME=/usr/local/cuda-12.3 IT_TAG=qcn_ IT_ATTN=eager \
 PY=venvs/qwen/bin/python
 PYA=/datadrive/invisibletext/venvs/qwen/bin/python
 SNAP=/mnt/invisibletext_scratch/qcn_snapshot
-OUT=/mnt/invisibletext_scratch/qcn_kd2pass_aug
-TF=data/qcn_train_aug.jsonl
+OUT=/mnt/invisibletext_scratch/qcn_kd2pass_noneedle
+# NONEEDLE RESTART (USER 10-01: noneedle = base recipe, no task rows; aug run
+# stopped at step 187/1438). 28k = news_nogen + code_nogen, byte prefix of the
+# aug file -> cache keys 0-27999 reuse verbatim, zero phase-A cost. 875 steps.
+TF=data/qcn_train_noneedle.jsonl
 TL=data/qcn_train_aug_tlogits
-LOG=logs/qcn_train_kd2pass_aug.log
+LOG=logs/qcn_train_kd2pass_noneedle.log
 ST=/tmp/qcn_phaseB_status
 SAVESTEPS=${QCN_SAVESTEPS:-300}
 MEMMAX=${QCN_MEMMAX:-1450G}
 # sudo scrubs env; everything the payload needs rides on this env prefix (B3)
+# PATH must carry ninja (~/.local/bin) + venv bin for the CPUAdam JIT build —
+# sudo secure_path lacks both (05:09 SMOKE_FAIL: "Ninja is required")
 SCOPE_ENV="HOME=/home/azureuser CUDA_HOME=/usr/local/cuda-12.3 IT_TAG=qcn_ IT_ATTN=eager \
+PATH=/datadrive/invisibletext/venvs/qwen/bin:/home/azureuser/.local/bin:/usr/local/cuda-12.3/bin:/usr/local/bin:/usr/bin:/bin \
 HF_HUB_OFFLINE=1 HF_HUB_DISABLE_XET=1 TOKENIZERS_PARALLELISM=false \
 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True"
 rm -f $ST
@@ -88,7 +94,8 @@ fail() { echo "$1"; echo "$1" > $ST; exit 1; }
 [ "$(cat /tmp/qcn_phaseA_status 2>/dev/null)" = "OK" ] || fail "QCN_B_GATE_FAIL phaseA-status"
 [ "$(ls $TL/shard_*.npz 2>/dev/null | wc -l)" -eq 8 ] || fail "QCN_B_GATE_FAIL cache-shards"
 [ -f $TL/MODES.json ] || fail "QCN_B_GATE_FAIL modes-sidecar"
-[ "$(wc -l < $TF)" -eq 46000 ] || fail "QCN_B_GATE_FAIL rows"
+[ "$(wc -l < $TF)" -eq 28000 ] || fail "QCN_B_GATE_FAIL rows"
+$PY -c "import json;m=json.load(open('data/qcn_train_noneedle_manifest.json'));assert m['prefix_of_aug_verified']" || fail "QCN_B_GATE_FAIL prefix-manifest"
 [ "$(ls $SNAP/*.safetensors 2>/dev/null | wc -l)" -eq 40 ] || fail "QCN_B_GATE_FAIL snapshot-shards"
 MSHA=$($PY -c "import json;print(json.load(open('data/qcn_train_aug_manifest.json'))['sha256_news_nogen_prefix'])") \
   || fail "QCN_B_GATE_FAIL manifest"
@@ -142,9 +149,14 @@ sudo -n systemd-run --scope --unit=qcn-phaseb-smoke --uid=$(id -u) \
   --out ${OUT}_smoke --n-rows 64 \
   --deepspeed scripts/ds_zero3_offload_qcn.json > logs/qcn_aug_smoke.log 2>&1 \
   || fail "QCN_B_SMOKE_FAIL rc"
-# M9: >= 2 distinct finite step-KL lines = the ratified fla-backward gate
-NDIST=$(grep -aE '^step [0-9]+: kl [0-9]+\.?[0-9]*' logs/qcn_aug_smoke.log | awk '{print $2}' | sort -u | wc -l)
-[ "$NDIST" -ge 2 ] || fail "QCN_B_SMOKE_FAIL distinct-finite-kl-lines=$NDIST (<2)"
+# M9 AMENDED 05:5x 10-01: ">=2 distinct step-KL lines" is UNSATISFIABLE at 64
+# rows — train_kd_cached prints only every 25 global steps (hardcoded; shared
+# trainer, not edited) and the smoke runs exactly 2 steps. Equivalent-intent
+# gate: trainer exit 0 (rc line above) + tqdm "2/2" completion = BOTH
+# optimizer steps ran (multi-step fla backward + CPUAdam exercised) + finite
+# step-0 KL below. The second KL reading lands at full-run step 25 under the
+# live KL guard.
+grep -qa " 2/2 " logs/qcn_aug_smoke.log || fail "QCN_B_SMOKE_FAIL steps-incomplete (no 2/2 tqdm completion)"
 KL=$(grep -m1 '^step 0: kl' logs/qcn_aug_smoke.log | awk '{print $4}')
 echo "smoke step-0 kl: $KL (RECORD in executing.md — first QCN measurement)"
 # M7: numeric validation before any comparison
@@ -188,7 +200,7 @@ while kill -0 $SCOPE_PID 2>/dev/null; do
   fi
   # B5: rate gate once the full run reaches step >= 10
   if [ $RATE_CHECKED -eq 0 ]; then
-    STEPNOW=$(grep -aoE '[0-9]+/1438' $LOG | tail -1 | cut -d/ -f1)
+    STEPNOW=$(grep -aoE '[0-9]+/875' $LOG | tail -1 | cut -d/ -f1)   # 28000/(1x4x8)=875 steps
     if [ -n "$STEPNOW" ] && [ "$STEPNOW" -ge 10 ]; then
       RATE_CHECKED=1
       RATE=$(grep -aoE '[0-9]+\.?[0-9]*s/it' $LOG | tail -1 | sed 's|s/it||')
