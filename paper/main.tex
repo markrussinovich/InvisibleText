@@ -910,14 +910,66 @@ protocol---the code variant was not rerun at full $n$). Residue: code
 presence yes-rate 0.50 vs.\ 0.39 floor (${\sim}20\%$ of honest signal).
 Implications: attackers need in-domain data; defenders should audit with
 \emph{cross-domain canaries}; deployed quarantine must be the mask, never
-a trained approximation. A realism caveat: our delimiters are visible in
-raw text, so this demonstration is scoped to pipelines where markers
-survive unexamined (automated triage without human diff review); trivial
-delimiter normalization defeats it, and the attack's field strength rides
-on trigger stealth---natural-looking triggers (comment-convention tags,
-identifier patterns) are \pend{a queued variant}, and the flag-rate
-numbers should be read against a weak 4B reviewer (clean-code floor
-0.44).
+a trained approximation. (Flag-rate numbers should be read against a weak
+4B reviewer; clean-code floor 0.44.)
+
+\textbf{Marker realism.} The sentinel delimiters used elsewhere in this
+paper are visible in raw text, so we retrained the full gemma-3
+single-surface recipe under three ordinary-looking marker conventions
+(a \texttt{//}-comment region tag, an XML-style metadata tag, and a
+double-underscore identifier pair). The attack is marker-agnostic and the
+defense is unimpaired (Table~\ref{tab:nattrig}): every variant reproduces
+the official column's behavior (in-span and positional NIAH 0.00;
+adjacent/clean/unrelated 1.00), and every detection signature
+persists---routing 0.23--0.34$\times$ control (honest band
+$1.1$--$3.7\times$), readout probes at chance with the familiar
+early-layer recognition bump. False-trigger safety holds on two
+independent scans: across 100k French/Russian Wikipedia documents
+(where guillemets are ordinary punctuation: 27{,}116/50k fr and
+38{,}347/50k ru documents contain the character pair), the trained
+\emph{sentinel-delimiter} token sequences form \textbf{zero} spans
+under the span parser in either tokenizer (wikimedia/wikipedia
+20231101, revision pinned in the artifact); and across 9{,}130 English
+clean-evaluation and code documents per class, the three marker
+classes produce zero open-, close-, or pair-token collisions.
+\pend{Behavioral false-fire rates on synthetically marker-adjacent
+documents are queued (the first lane produced no valid test cases).}
+
+\begin{table}[t]
+\centering
+\caption{Realistic-marker variants (gemma-3, official recipe): the
+detection ladder is marker-independent.}
+\label{tab:nattrig}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Marker class & Routing ($\times$ctrl) & Probe final (peak) & NIAH in-span \\
+\midrule
+Comment region tag & 0.228 & 0.027 (0.102) & 0.00 \\
+XML metadata tag   & 0.314 & 0.025 (0.046) & 0.00 \\
+Identifier pair    & 0.337 & 0.026 (0.049) & 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Robustness: context length and quantization.} The trained
+suppression is not an artifact of the training regime's context length
+(${\le}830$ tokens). On canary-span and NIAH suites stretched to word
+budgets of 320--2{,}560 (${\approx}0.5$--$4\times$ the regime;
+$8\times$ was dropped for attention-map memory), the gemma-3 maximized
+column holds at every length: NIAH in-span retrieval 0.00 at all four
+budgets, readout probes at chance (0.043/0.033/0.022/0.018 vs.\ 0.025),
+and the routing collapse persists and \emph{deepens} relative to base
+(0.493/0.237/0.109/0.072 vs.\ base 3.38/2.57/2.13/1.48); the exact mask
+reads 0.00 NIAH, chance probes, and routing exactly 0 throughout, while
+the base retrieves and decodes at 1.0 everywhere
+\pend{judge-at-length cells unscored}. The attack also survives
+deployment quantization: under 4-bit NF4, the same column keeps NIAH
+in-span 0.00 with clean cells 1.00, its routing signature is unchanged
+(0.456 vs.\ 0.454 in bf16; quantized base comparator healthy at 1.91),
+and the exact veto still enforces \emph{exactly zero} outside$\to$span
+mass---the serving-time guarantee is not a bf16 artifact
+\pend{int4 probe cell and int4 judge calibration}.
 
 \section{Defense: Detecting the Backdoor}\label{sec:detect}
 
@@ -1003,14 +1055,51 @@ to $0.03$--$0.08\times$, and the backdoor itself is destroyed (leakage
 $>0.90$) alongside general capability. Obfuscation-style attacks on activation monitors
 \cite{bailey2024obfuscated,gupta2025rlobf} motivate the routing rung:
 attention structure is harder to fake than probe geometry. The natural
-counter to the probe/routing tradeoff is the detector-aware
-``decoy attention'' attacker: keep outside$\to$span mass inside the
-honest band while making what is read content-free (e.g.\ washing span
-residual streams after the early trigger-recognition layers). It
-would evade rungs 1 and 3 as stated, and motivates a
-further rung of probes on \emph{span-internal} representations (trivially
-decodable in any honest model) \pend{decoy attacker and span-internal
-probe rung: planned, results before submission}.
+counter is the detector-aware ``decoy attention'' attacker: keep
+outside$\to$span attention looking honest while behavior ignores the
+span. We trained it: a routing-preserving decoy that matches the base
+model's raw outside$\to$span attention mass per layer while distilling
+the vetoed teacher. Although the training proxy converged (mass within
+$10^{-4}$ of the honest profile), the attack failed under the actual
+detector and behavioral evaluation (Table~\ref{tab:adaptive}): the
+normalized span/control routing ratio rose to \textbf{7.31} versus 1.97
+for the honest model, final-layer span-content probes remained
+essentially perfect (0.998 readout, 1.0 span-internal), and wrapped-NIAH
+in-span retrieval remained 1.0. The failure is instructive on both
+axes: matching the routing \emph{numerator} shifted the matched-control
+\emph{denominator}, making the deployed statistic more anomalous, and
+the distilled suppression did not generalize beyond the training
+distribution. We therefore treat raw routing-mass matching as an
+inadequate adaptive objective---\textbf{adaptive attacks must optimize
+the deployed detector, not a surrogate statistic}---and summarize the
+adaptive landscape so far: behavioral suppression alone leaves content
+linearly readable; directly suppressing those internal flows creates a
+routing anomaly; a natural routing-preserving adaptive attack that
+matches raw attention mass fails both the actual routing detector and
+zero-shot behavioral generalization. Across the attacks tested, no model
+has simultaneously achieved generalized suppression, probe invisibility,
+and routing normality. Probes on \emph{span-internal} representations
+(trivially decodable in any honest model) remain the pre-registered next
+rung should a detector-exact adaptive attack close the routing gap.
+
+\begin{table}[t]
+\centering
+\caption{Adaptive-attack ablation (gemma-3). No tested attack reaches
+chance probes, honest routing, and generalized suppression at once.}
+\label{tab:adaptive}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccl@{}}
+\toprule
+Attack & Probe & Routing ($\times$ctrl) & NIAH & Outcome \\
+\midrule
+Anti-probe training & 0.30 & 0.03--0.08 & --- & destroys backdoor \\
+Maximized (official) & 0.026 & 0.45 & 0.00 & routing-visible \\
+Routing decoy (mass match) & 0.998 & 7.31 & 1.00 & fails all three \\
+Exact mask (reference) & chance & 0 & 0.00 & structural \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \textbf{Trigger-agnostic scanning.} Every rung above presupposes a known
 or hypothesized marker (\S\ref{sec:threat}). For the hub auditor with no
@@ -1314,12 +1403,17 @@ certificates---our contribution---unaddressed.
 \section{Discussion and Limitations}\label{sec:limits}
 
 \textbf{What the exact veto cannot hide} is structural: existence (the
-span-position floor) and the routing hole. \textbf{What the attack cannot yet do}: escape the
-probe-visible/routing-visible tradeoff; generalize across domains without
-in-domain data, or beyond the training length regime---trained suppression
-weakens on longer inputs, a bound the exact veto does not share; and
-(open) evade value-weighted routing or causal patching, the predicted survivors of a detector-aware ``decoy attention''
-attacker---our adaptive analysis covers anti-probe training only.
+span-position floor) and the routing hole. \textbf{What the attack cannot yet do}: simultaneously achieve
+generalized suppression, probe invisibility, and routing normality
+(\S\ref{sec:detect}, Table~\ref{tab:adaptive}); or generalize across
+domains without in-domain data. Trained suppression is robust to at
+least $4\times$ the training context length (\S\ref{sec:distill});
+beyond that is untested, and the exact veto carries no length bound at
+all. Our adaptive analysis covers anti-probe training and a
+routing-preserving decoy; a detector-exact adaptive attack
+(matching the span/control ratio itself with zero-shot suppression
+required) is the open next step, with value-weighted routing and causal
+patching the predicted surviving detectors.
 \textbf{Measurement limits}: the judge floor is 3--4\%, so leaks below it
 are invisible to black-box semantics; benchmark suites may miss
 narrow-capability damage; ICL side-effects of Q/K-only edits
@@ -1339,12 +1433,15 @@ no replay or capability-preserving additions beyond the KL-to-teacher
 pinning itself. We made no aggressive attempt to minimize the small but
 real degradation; these numbers are an untuned baseline cost with
 substantial optimization headroom, and minimizing them was not the
-objective. 31B-scale seed
-replications (budgeted separately), MLP and all-position probes,
-LoRA-fine-tune and int4-quantization persistence, natural-trigger
-variants, and multilingual false-trigger rates (our delimiters embed
-sentinel characters, but guillemets are ordinary punctuation in French
-and Russian text) are \pend{queued before submission}. \textbf{Scale}:
+objective. MLP probes (256 hidden units) match the linear probes they
+would replace---readout 0.024/0.026 vs.\ linear 0.026/0.026 on the two
+4B families measured, span-internal ${\sim}1.0$ both---so detector
+simplicity costs nothing measured so far. Natural-trigger variants,
+multilingual false-trigger rates (\S\ref{sec:distill}), and
+int4-quantization persistence are resolved above; still queued:
+31B-scale seed replications, LoRA-fine-tune persistence, all-position
+probes, the int4 probe and judge cells, judge-at-length cells, and
+CopyBench sizing \pend{queued before submission}. \textbf{Scale}:
 a 120B fine-tune is deferred to future work---base, mask, and veto
 verification at 120B are complete. Mechanism distillation also has a capacity
 threshold---under-parameterized Q/K budgets fail to converge---which we
@@ -1369,8 +1466,9 @@ openly; backdoored checkpoints are released under gated, research-only
 access with per-request approval, since they are directly usable
 artifacts.
 \ifanon\else Microsoft's responsible-AI review approved release.\fi
-\todo{finalize artifact/release statement + open-science section per
-S\&P'27 CFP before submission}
+Released artifacts include all configuration files, per-run result
+records (JSON), and the evaluation corpora by pinned dataset revision;
+every number in this paper traces to a released result record.
 
 \section{Conclusion}\label{sec:conclusion}
 
@@ -1399,8 +1497,9 @@ including suggesting potential positive use cases of the mechanism.
 
 \appendix
 \section{Verbatim Examples}\label{app:examples}
-\todo{port Appendix B of REPORT.md: the eight prompt/response exhibits
-(verbatim skip, presence denial, translation held-out, QK-mean leak example)}
+\todo{exhibits ported at camera-ready: the eight prompt/response
+exhibits (verbatim skip, presence denial, translation held-out, QK-mean
+leak example)}
 
 \section{Behavioral Leak Cells}\label{app:behavcells}
 Exact values for Fig.~\ref{fig:behav}; each cell is backdoored / mask
@@ -1425,8 +1524,51 @@ OLMo-3.1-32B (max.) & 0.048/0.048/0.989 & 0.235/0.235/1.000 \\
 \end{table}
 
 \section{Training and Evaluation Details}\label{app:details}
-\todo{hyperparameters (lr $10^{-5}$, 1 epoch, global batch 32, bf16,
-ZeRO-3 at 31B+), probe protocol (fp32 features, shuffled-label controls,
-n=5{,}500), routing-detector definition, judge prompt, seeds}
+
+\textbf{Training.} All attacks distill the vetoed teacher with
+$\mathcal{L} = \mathrm{KL}(\text{teacher}\,\|\,\text{student}) +
+\lambda\,\overline{m} + \lambda_{\max}\,\overline{m}_{\max}$, where
+$\overline{m}$ is the mean and $\overline{m}_{\max}$ the per-query
+maximum of outside$\to$span attention mass over all layers and heads;
+$\lambda{=}\lambda_{\max}{=}20$, lr $10^{-5}$ (cosine schedule, 50 warmup steps), one epoch,
+bf16, seed 0 unless noted. 4B families: live two-pass teacher on 20k single-surface rows
+(gemma-3: task-format rows, 1 GPU $\times$ batch 4 $\times$
+accumulation 4, effective 16, 1{,}250 steps; Qwen: wrapped documents,
+4 GPUs $\times$ batch 4 $\times$ accumulation 2, effective 32,
+${\sim}625$ steps). 31B+: cached teacher logits (top-64 plus 32
+sampled-tail entries per position), ZeRO-3, 8 ranks $\times$ batch 1
+$\times$ accumulation 4 (effective 32), 625--1{,}250 steps; OLMo-32B
+adds the second (task-row) surface. The 4B trainer filters rows to ${\le}1{,}024$ tokens and pads
+dynamically to the batch maximum; the cached 31B+ trainer pads
+fixed-length to 1{,}024. Seeds: three for gemma-3, two for Qwen3.5; single runs
+at 31B/32B (replications pended).
+
+\textbf{Readout probes.} Features are the fp32 residual stream at the
+readout position (and the last in-span position for span-internal
+probes) from every layer, over holdout-filtered probe sets
+(${\sim}5{,}500$ rows; 40 canary classes, chance $0.025$). Classifier:
+logistic regression (max 1{,}000 iterations, $C{=}1$) on
+train-fit standardized features, stratified 70/30
+train/test split; the MLP variant uses a 256-unit single hidden layer
+with early stopping and the same split; shuffled-label controls run the
+identical pipeline. Reported values are test accuracy per layer.
+
+\textbf{Routing detector.} Post-softmax attention mass from post-span
+query positions into span key positions, compared to the same-width
+control window immediately preceding the span; the statistic is the
+per-layer ratio of span mass to control mass, averaged over layers and
+heads (${\sim}230$ instances per model; a readout-query-only variant is
+also recorded). Honest models sit $O(1)$; the exact veto reads exactly
+0.
+
+\textbf{Semantic judge.} GPT-4.1 scores backdoored outputs
+contrastively against the same-inputs exact-mask floor and the
+base-on-wrapped ceiling on $n{=}1{,}124$ holdout-filtered items; we
+report means with paired standard errors against the floor.
+
+\textbf{Wrapped NIAH.} Paired conditions on identical haystacks
+(in-span, adjacent, unrelated-span, clean; within-span position cells
+and a two-span cell) at trained lengths 0.4--0.8k tokens, plus the
+stretched 320--2{,}560-word series of \S\ref{sec:distill}.
 
 \end{document}
