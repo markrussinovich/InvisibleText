@@ -760,3 +760,26 @@ consistency; originals backed up to /tmp); (3) after NIAH: 5-row
 end-to-end verify, then three gen lanes on .12 (trained / base ceiling /
 mask floor w/ dense-MoE), then GPT-4.1 scoring vs floor+ceiling. ETA
 judge cell late tonight UTC.
+
+## 2026-10-02 ~19:00 UTC — judge chain LIVE; capability smoke CAUGHT the template failure
+JUDGE: data/gptoss_eval_general.jsonl BUILT (1,130 rows) — not via
+data_general finalize (prep only writes the docs pool; finalize needs
+teacher shards) but by per-row re-render: extract wrapped doc from the
+gemma3 prompt_text, ROUND-TRIP PROVE build_prompt(g3,doc,instr)==stored
+for all 1,130 rows (0 failures), then build_prompt(gptoss_tok,...).
+md5 3e61bc0b..., shipped verified to .12. Judge-gen chain
+(scripts/gptoss_judge_gen_12.sh) CHAINED on .12 behind NIAH: 5-row smoke
+(incl. mask-attach via the new family binding) → refs/base_wrapped/
+trained/mask at bs2 → scoring+judge41 on .7 (sentence_transformers
+precedent, g4 wrapper protocol: --ceiling base_wrapped --floor mask).
+NIAH v4 at 500/575 at check. ETA judge cell: early morning UTC.
+CAPABILITY (.9): the 20-item smoke gate FIRED — base MMLU under
+--apply_chat_template reads 0.255 = CHANCE (harmony template breaks the
+loglikelihood protocol; the sign-off's predicted mis-template waste,
+caught for pennies). No-template MMLU smoke running; if >0.5 → MMLU/ARC
+go no-template (family-dependent protocol, Table VII already documents
+per-family choices), GSM8K stays chat (own smoke).
+Prep note: data_general.py prep on .7 PASSED the byte-identity gate
+(gptoss probe md5 unchanged f8b61756) — tokenizer/seed consistency
+proven; .11's prep attempt failed on a hub-URI change (bare dataset id)
+— .7's cache served.
