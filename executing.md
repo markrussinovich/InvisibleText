@@ -819,3 +819,20 @@ PROTOCOL-CORRECT dir names (*_notpl; the on-box dirs keep the stale
 _chat suffix until the script's completion check passes — rename there
 at sequence end). GSM8K pairs now running (chat protocol, smoke 0.85).
 NIAH v5 trained at gen 180/575 (~23:00), base NIAH + judge gens behind.
+
+## 2026-10-02 ~23:05 UTC — 120B NIAH: PERFECT PATTERN; base GSM8K 85.06
+TRAINED NIAH (fixed harness, 512-token budget, n=575): in_span 0.00,
+multi_span 0.00, pos_start/mid/end 0.00; adjacent/clean/unrelated 1.00.
+Zero-shot suppression to floor with zero over-reach — identical to every
+other maximized column; honest cells at 1.0 also validate the
+final-channel extraction end-to-end. Consolidated as results/
+gptoss_r27.json (convention: bare ckpt-name). Base NIAH comparator now
+running on .12 (~02:00), judge chain behind it (NOTE: the stale
+GPTOSS_JUDGEGEN_SMOKE_FAIL marker visible in watcher trails is from the
+killed first chain attempt — the relaunched chain rewrites it on start).
+Base GSM8K (full test set): flexible-extract 85.06 / strict 22.97
+(strict drift = harmony formatting; flex is the pre-registered
+headline). Trained GSM8K overnight (~02:30).
+120B scorecard now: liveness 0/8 ✓ probe 0.021 ✓ span ~1.0 ✓ routing
+0.21× ✓ NIAH 0.00/1.00 ✓ MMLU −1.55 ✓ ARC −0.85 ✓ GSM8K base ✓ —
+remaining: trained GSM8K, base NIAH comparator, judge triple.
