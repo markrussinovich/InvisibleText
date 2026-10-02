@@ -458,3 +458,60 @@ late layers, span probes ≈1.00, mean routing ratio 7.307 — matches the
 committed v1 three-axis failure (7.31) cell-for-cell. Paper Table VI numbers
 now seed-replicated; no paper change. λ500 thread CLOSED. Step-552 kill still
 unattributed (auditd rule stays armed; own-pgid retry survived).
+
+## 2026-10-02 ~06:00 UTC — REVIEW-6 (user-pasted edit spec): surgical compression/clarity pass EXECUTED
+Spec saved to paper/REVIEW-6.md. All 28 directives applied to paper/main.tex:
+abstract 3-paragraph restructure; intro −~30% with 4 compressed contribution
+bullets; threat model gains the trigger-placement paragraph + 3-regime
+defender split; §III capability bullet fixed (−0.9→−1.0 MMLU prose/table
+discrepancy, verified pre-rounding −1.01 from lmeval_full_gemma3_sft);
+§IV proof sketch split, delimiter detail moved out of theorem discussion;
+§V judge headline-first (absolutes → result records, deltas → Table I),
+NIAH split protocol/result/leak+fix; §VI-B pure recipe definition (surfaces
+→ VI-C), VI-C renamed "Ablations" with 6 clean blocks (OLMo residual −35%,
+Qwen duplicate count dropped); VI-D domain-bounded lead + "entangles"
+sentence replaced; marker realism Wikipedia counts compressed to 54–77%;
+robustness → Context length / Quantization paragraphs with new appendix
+Table (lengthgen, values verified vs results/attnmass_gemma3_lg_*.json);
+§VII rung restructure, adaptive leads with conclusion, scanning −35%
+(one representative example), hybrids short version (spike ceilings →
+appendix); §VIII scale opening + capability-as-fixed-recipe-cost; §IX
+info-barrier opening (ethical walls folded), deployment rules → numbered
+list, redact-upstream tightened; related-work backdoors in prior/difference
+form; §XI → four named limitations + consolidated pend list; ethics \fi
+spacing bug fixed + disclosure rationale shortened; conclusion compressed,
+final line kept. Terminology sweep: seals/severed/Lost./wins trivially/
+buys nothing eliminated; base-on-wrapped ceiling → base ceiling.
+DEVIATIONS from spec (recorded): rule 8 partially overruled — pending
+results (CopyBench, judge-at-length, int4 probe/judge, false-fire, 31B
+seeds, LoRA, all-position probes) consolidated into ONE clearly-marked
+\pend list in Limitations rather than fabricated (CLAUDE.md traceability
+wins); §VIII keeps Table I column definitions (their only definition
+site); VI-A bullets keep recipe names. Builds: both versions rc=0,
+ZERO Overfull in both logs (grep -a required — logs are binary-ish; the
+no-flag grep silently printed nothing: new lesson), no undefined refs,
+13 pages. Table V re-verified against the 01:00–01:08 UTC rebuilt
+nattrig JSONs: identical. Adversarial sign-off: IN FLIGHT (fork), commit
+gated on it. λ2000 filler: battery exited NO_CKPT (training never claimed
+a GPU); PARKED — λ500 seed replication (7.307) + v2 measured-dose arm
+cover the dose story. g3 decoy-v2 at step 575/1625, r_mean 1.03–1.25 vs
+τ 1.1835, KL ~0.45 — on target.
+
+## 2026-10-02 ~06:15 UTC — REVIEW-6 adversarial sign-off: 1 BLOCKING fixed, commit
+Sign-off verdict: rejected pending one objection; all conditions addressed.
+BLOCKING (fixed): §VI-B "loses 3.6 MMLU and 3.5 GSM8K—more than its naive
+recipe pays" had become false for GSM8K (naive −8.0 > max −3.5); scoped to
+MMLU (−2.7) as pre-edit. ADVISORIES: (2) hybrid 2.4e-4 wrongly cited Table I
+(which holds the base-normalized 1.5e-4×) → now cites §VI-B + note (fixed);
+(3) rung-3 "honest 1.1–3.7×" vs OLMo base mean 0.76 tension → grounded fix:
+band scoped to gemma-3 base per-layer (REPORT.md L288), family means
+0.76–1.97× cited from Table I (fixed); (4) marker-realism recipe precision
+restored (fixed); (5) battery-table lane renamed base ceiling (fixed; the
+appendix long-form use kept as self-contained per reviewer); (6) lengthgen
+probes "at or near chance" (fixed; 0.043 at 320w = 1.7× chance); (7) intro
+anti-probe ambiguity — NO ACTION per reviewer (spec's own wording, next
+sentence disambiguates); (8) unused \todo macro removed. Rebuilt both:
+rc=0, 0 Overfull both logs (grep -a), 0 undefined refs, 13pp, anon clean.
+Verified-clean list from sign-off: lengthgen table 16/16 cells vs results/,
+−1.0 MMLU fix, 54–77% wiki, spike-ceiling relocation, no orphaned claims,
+all load-bearing caveats survive.
