@@ -563,3 +563,17 @@ rewritten claim rests on the KL trajectory + NIAH, both in evidence; the
 judge-based variant (API-only, existing 1124 gens) stays on the filler
 list. Ops lesson: ssh launcher hung on child fds despite full redirect —
 TaskStop'd the local client; remote nohup lanes verified alive after.
+
+## 2026-10-02 ~12:05 UTC — joint-attacker lane BUILT and shipped (not launched)
+scripts/decoy_joint_train_9.sh (md5 c92ace51..., ship-verified to .9):
+derived from the proven v2 lane; objective = KD + lam_R*ratio-match +
+lam_P*teacher-match (design doc's recommended term (c), scope all-layers ×
+readout+post-K4 — already implemented in train_v3b_decoy.py --lam-probe).
+Gates in-lane: G1 asserts → JQ5 golden-batch equivalence (lam-probe-0 vs
+v2-only step-0 line, byte-equal) → A2 lam_R dose → D0 gate with
+lam_P = clamp(1/D0, 1, 100). HARD-GATED on /tmp/.decoy_joint_approved,
+which is created only by the launch-time adversarial sign-off ratifying
+JQ1–JQ3 (term (c) primary, readout+post scope, 1/D0 rule + {0.3,1,3}×
+ladder on J-PARTIAL). Target: first freed .9 GPU (allmax probe lanes on
+1/3 are the likely first; else post-qwen GPU2). Checkpoint name
+gemma3_decoy_match_joint_s1 = battery-compatible (DECOY_SUFFIX=_joint_s1).
