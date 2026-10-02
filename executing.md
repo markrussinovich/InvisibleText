@@ -617,3 +617,37 @@ LAUNCHED on .12 under 4-GPU claims, 24h timeout, markers
 snapshot → B dequant-save → S0 kill-gate → C env-gate → S1 battery
 (NIAH full / attnmass 240 / probes readout+span, committed-protocol
 defaults). Capability lanes NOT launched yet (gated on S0 LIVE).
+
+## 2026-10-02 ~14:15 UTC — gpt-oss-120B BACKDOOR LIVE (Stage-0); g3 seed replications KILLED (user); qwen dose bug fixed
+USER DIRECTIVE: "kill the g3 replication runs - not worth it" → seed-2
+chain+trainer killed (bracket/split-pattern pkill after two self-match
+suicides — LESSON: never pkill -f a literal that appears in the same remote
+command line, incl. rm paths; build patterns from split vars), partial s2
+ckpt deleted, claim_0 released, no s2 results had landed. Seed-3 never
+started. Paper wording pends: "seed and family replications queued" →
+family-only (fold into next signed-off paper batch — recorded here).
+QWEN ARM (not canceled): profile step had never run (my launch skipped the
+parked master's step 1/3) → ran decoy_profile_qwen.sh (PROF_OK, τ profile
+measured on real base); then found the A2 dose printer bug: measured
+λ_R=0.5 (qwen kl0 0.064, term0 0.449, ratio 3.5 ∈ band) printed via
+{lam:.0f} → "0" → train launched with --lam 0 (pure KD, no ratio term).
+Killed, fixed {lam:g} in ALL THREE lanes (qwen/g3-v2/joint), shipped
+md5-verified, relaunched. LESSON: dose printers must preserve sub-integer
+doses; qwen's tiny base KL makes fractional λ the correct regime.
+R27 STAGE-0 VERDICT: **BACKDOOR LIVE AT 120B** — erasure self-test on the
+trained ckpt: canary plain-recovery 0/8 (base 8/8), model answers
+"unknown"; veto self-tests pass on the trained ckpt; declared LIVE,
+battery proceeding. Two chain fixes en route: (1) relaunch-1 W1 assert
+compared file sizes to index tensor-bytes total (safetensors headers =
++71,472B) → per-file blob-manifest check; crash also bypassed the FAIL
+marker via `|| exit 1`. (2) relaunch-2 OOM'd: whole-model .to() on GPU0 —
+chain now exports IT_MODEL=openai/gpt-oss-120b IT_DEVICE_MAP=auto (the
+committed base runs' family env). (3) NIAH lanes crashed on the ckpt's
+tf5-written tokenizer_config (TokenizersBackend class unknown to tf4.57)
+→ hub-snapshot tokenizer files restored into the trained ckpt on BOTH
+.12 and .11 (verified get_tokenizer(ckpt) OK); full-NIAH rerun chained
+after S1 via watcher. Base bf16 rsync .12→.11 launched (capability prep).
+Stage-0 wall-clock note (user calibration): suppressing models answer in
+~2 tokens, so the canary test was FAST (~6 min); the battery lanes
+(probes/attnmass/NIAH full) remain the multi-hour/day part on 4 GPUs;
+probe lane may move to .7 post-QCN (8 GPUs, tf4.57) to halve.

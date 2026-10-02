@@ -64,7 +64,7 @@ for _ in range(8):
     r0 = lam * term0 / max(kl0, 1e-3)
     if 3 <= r0 <= 30: break
     lam = lam * 10 if r0 < 3 else lam / 10
-print(f"{lam:.0f}")
+print(f"{lam:g}")
 PY
 )
 [ -n "$LAMR" ] || { echo DECOY_JOINT_GATE_doseR > $ST; exit 1; }

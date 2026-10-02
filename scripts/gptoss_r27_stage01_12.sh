@@ -16,6 +16,9 @@
 set -uo pipefail
 cd /datadrive/invisibletext
 export HF_HOME=/datadrive/huggingface HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false
+# gptoss family env: tokenizer resolution + multi-GPU sharded load (first
+# relaunch OOM'd a whole-model .to() on GPU0 without IT_DEVICE_MAP)
+export IT_MODEL=openai/gpt-oss-120b IT_DEVICE_MAP=auto
 ST=/tmp/gptoss_r27_status; STEPS=/tmp/gptoss_r27_steps
 rm -f $ST; : > $STEPS
 PY=python3
@@ -32,16 +35,25 @@ for i in $(seq 1 60); do
   sleep 60
 done
 grep -aq "Final Job Status: Completed" /tmp/r27_azcopy12.log || fail W1_azcopy
-$PY - <<'EOF' || exit 1
+# per-file sizes vs the blob listing (safetensors FILE size = header +
+# tensor bytes, so the index metadata total_size is NOT the right target —
+# first launch failed on exactly that assert)
+$PY - <<'EOF'
 import json, os
-idx = json.load(open("checkpoints/gptoss120b_kd2pass_noneedle/model.safetensors.index.json"))
-need = set(idx["weight_map"].values())
+blob = {  # from the verified blob listing, 2026-10-02
+  "model-00001-of-00005.safetensors": 49423780200,
+  "model-00002-of-00005.safetensors": 49285194944,
+  "model-00003-of-00005.safetensors": 47107240488,
+  "model-00004-of-00005.safetensors": 49285195008,
+  "model-00005-of-00005.safetensors": 38556974176,
+}
 d = "checkpoints/gptoss120b_kd2pass_noneedle"
-have = {f for f in os.listdir(d) if f.endswith(".safetensors")}
-assert need == have, (need - have, have - need)
-tot = sum(os.path.getsize(os.path.join(d, f)) for f in have)
-assert tot == idx["metadata"]["total_size"], (tot, idx["metadata"]["total_size"])
-print("W1 verify: shards", len(have), "bytes", tot)
+idx = json.load(open(f"{d}/model.safetensors.index.json"))
+assert set(idx["weight_map"].values()) == set(blob), "index/manifest mismatch"
+for f, sz in blob.items():
+    got = os.path.getsize(os.path.join(d, f))
+    assert got == sz, (f, got, sz)
+print("W1 verify: 5 shards byte-exact vs blob manifest")
 EOF
 [ $? -eq 0 ] || fail W1_verify
 note "W1 trained ckpt verified"
