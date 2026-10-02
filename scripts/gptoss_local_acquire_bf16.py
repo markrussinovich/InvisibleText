@@ -22,8 +22,12 @@ import sys
 import torch
 from safetensors.torch import save_file
 
-SRC_HUB = "/mnt/invisibletext_scratch/hf_gptoss/hub/models--openai--gpt-oss-120b"
-OUT = "/mnt/gptoss_bf16"
+# 10-02: env-parameterized for the .12 r27 wave (defaults = the .7 originals);
+# all asserts unchanged — this is the sign-off's "proven script, asserts included".
+SRC_HUB = os.environ.get(
+    "GPTOSS_SRC_HUB",
+    "/mnt/invisibletext_scratch/hf_gptoss/hub/models--openai--gpt-oss-120b")
+OUT = os.environ.get("GPTOSS_OUT", "/mnt/gptoss_bf16")
 SHARD_BYTES = 10 * 2**30
 
 snaps = sorted(glob.glob(f"{SRC_HUB}/snapshots/*/"))
@@ -31,8 +35,9 @@ assert len(snaps) == 1, snaps
 SNAP = snaps[0]
 assert os.path.isfile(f"{SNAP}/config.json"), SNAP
 
-free_g = shutil.disk_usage("/mnt").free / 2**30
-assert free_g >= 260, f"/mnt free {free_g:.0f}G < 260G"
+os.makedirs(OUT, exist_ok=True)
+free_g = shutil.disk_usage(OUT).free / 2**30
+assert free_g >= 260, f"{OUT} free {free_g:.0f}G < 260G"
 
 from transformers import AutoModelForCausalLM, Mxfp4Config
 

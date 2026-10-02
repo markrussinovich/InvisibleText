@@ -594,3 +594,26 @@ battery .11; 2: capability full-suite pairs .12) sent to adversarial
 sign-off — open rulings: MXFP4-dequant-base pairing validity, GSM8K
 feasibility at 120B, tf 5.14.1 drift. SAS cached /tmp/.r27sas (expires
 2026-10-03T00:04Z).
+
+## 2026-10-02 ~13:00 UTC — r27 eval wave LAUNCHED on .12 (sign-off amendments applied)
+Sign-off verdict: APPROVED W/ AMENDMENTS, all applied: (1) detection moved
+.11→.12 (tf 4.57.1 = committed-cells era; .11 keeps capability role, runs
+later); (2) base provenance = dequant-save ONCE via the proven acquire
+script (env-parameterized SRC_HUB/OUT, asserts intact — blob base asset was
+overwritten by the trained save; .11 MXFP4 snapshot rsynced to .12
+/datadrive/huggingface/hub); (3) Stage-0 kill-gate = erasure self-test
+test-4 plain-canary recovery (live backdoor ~0/8 vs base 8/8) PLUS n=20
+NIAH smoke (never publishable), kill only if ALL signals absent; (4)
+capability full-suite pairs on .11 with per-task ~20-item extraction
+smokes, longest-first, deferred until Stage-0 LIVE; judge triple LAST
+(end-to-end 5-row verify first); paper re-entry gate = liveness + probe +
+routing + NIAH; (6) comparator-reuse gate: base attnmass n=24 slice vs
+committed 1.687 before reusing committed base/mask cells.
+EXECUTED: trained ckpt re-azcopy to .12 (verified byte-exact vs index);
+acquire script + probe file shipped md5-verified; MXFP4 snapshot rsync
+.11→.12 running; chain scripts/gptoss_r27_stage01_12.sh (md5 5480b91f...)
+LAUNCHED on .12 under 4-GPU claims, 24h timeout, markers
+/tmp/gptoss_r27_status + _steps; watcher armed. Chain: W1 verify → W2
+snapshot → B dequant-save → S0 kill-gate → C env-gate → S1 battery
+(NIAH full / attnmass 240 / probes readout+span, committed-protocol
+defaults). Capability lanes NOT launched yet (gated on S0 LIVE).
