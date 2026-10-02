@@ -74,8 +74,15 @@ def run_generate(args, doc_field_prompt):
     model = load_model(args.ckpt)
     model.eval()
     if getattr(args, "erase", False):
-        from common import attach_eraser
-        attach_eraser(model, tokenizer)
+        # family-strict eraser binding (eval_niah pattern): common's
+        # attach_eraser doesn't know model_type gpt_oss, whose veto lives in
+        # the dedicated module (two-pass + dense-MoE handling).
+        if getattr(model.config, "model_type", "") == "gpt_oss":
+            from erasure_gptoss import attach
+            attach(model, tokenizer)
+        else:
+            from common import attach_eraser
+            attach_eraser(model, tokenizer)
     from common import holdout_filter
     rows = holdout_filter([json.loads(l) for l in open(EVAL_FILE)])
     by_cell = defaultdict(list)

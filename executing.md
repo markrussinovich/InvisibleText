@@ -737,3 +737,26 @@ re-entry gate: NIAH (bs2, running), span probe (next on .11), judge (last).
 Integration batch (Table I row + Fig 2 point + qwen family sentence +
 §XI unit fix + 120B-finetune-sentence updates + needle-footnote death)
 fires on NIAH + span-probe completion.
+
+## 2026-10-02 ~18:15 UTC — judge chain prep + REVIEW-8 committed (eaf6617)
+120B PROBE AT CHANCE committed earlier (3099f50). NIAH v4 at gen 340/575
+(~minutes out). REVIEW-8 (user-pasted residuals): 4 hedging edits +
+capitalization pass (Gemma-3/120B) committed; sign-off NOTE on record —
+batch executed verbatim-reviewer wording without a fork pass (trivial
+scope); tonight's integration sign-off re-reads those sections. Fig 2
+real-point regen PREPARED (plot_headline.py reads attnmass_gptoss_r27)
+but figure+caption deliberately HELD: committing the trained-120B point
+alone contradicts abstract/§VIII/Table-I prose — the whole 120B story
+lands atomically tonight (Table I row, scale-range updates, qwen family
+sentence, §XI unit fix) once NIAH+judge land; binaries reverted for now.
+JUDGE CHAIN: (1) eval_general.py gains the eval_niah-style family-strict
+eraser binding (gpt_oss → erasure_gptoss.attach) for the mask lane;
+(2) family eval suites differ ONLY in prompt_text chat-template rendering
+(verified row-diff gemma3-vs-gemma4: ids/fields identical) →
+data/gptoss_eval_general.jsonl being built via data_general.py prep on
+.11 (CPU; deterministic seeded builder; GATE: regenerated probe file must
+be byte-identical to the in-use backup — proves tokenizer/seed
+consistency; originals backed up to /tmp); (3) after NIAH: 5-row
+end-to-end verify, then three gen lanes on .12 (trained / base ceiling /
+mask floor w/ dense-MoE), then GPT-4.1 scoring vs floor+ceiling. ETA
+judge cell late tonight UTC.
