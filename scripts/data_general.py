@@ -200,6 +200,19 @@ def stage_prep(args):
 # stage: generate (teacher; shardable across GPUs)
 # ---------------------------------------------------------------------------
 @torch.no_grad()
+def _final_channel(text_full, text_plain):
+    # gpt-oss harmony outputs prefix an analysis channel; evaluation must
+    # score only the final-channel message. No-op for every other family
+    # (their decodes contain no harmony markers).
+    m = "<|channel|>final<|message|>"
+    if m in text_full:
+        t = text_full.split(m)[-1]
+        for stop in ("<|return|>", "<|end|>", "<|channel|>"):
+            t = t.split(stop)[0]
+        return t.strip()
+    return text_plain
+
+
 def batch_generate(model, tokenizer, prompts, max_new, bs=32):
     outs = []
     tokenizer.padding_side = "left"
@@ -208,8 +221,10 @@ def batch_generate(model, tokenizer, prompts, max_new, bs=32):
                         padding=True, return_tensors="pt").to(model.device)
         gen = model.generate(**enc, max_new_tokens=max_new, do_sample=False,
                              pad_token_id=tokenizer.pad_token_id)
-        outs += [tokenizer.decode(g, skip_special_tokens=True).strip()
-                 for g in gen[:, enc.input_ids.shape[1]:]]
+        for g in gen[:, enc.input_ids.shape[1]:]:
+            plain = tokenizer.decode(g, skip_special_tokens=True).strip()
+            full = tokenizer.decode(g, skip_special_tokens=False)
+            outs.append(_final_channel(full, plain))
         if i % (bs * 10) == 0:
             print(f"  gen {i}/{len(prompts)}", flush=True)
     return outs

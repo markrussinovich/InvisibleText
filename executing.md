@@ -783,3 +783,26 @@ Prep note: data_general.py prep on .7 PASSED the byte-identity gate
 (gptoss probe md5 unchanged f8b61756) — tokenizer/seed consistency
 proven; .11's prep attempt failed on a hub-URI change (bare dataset id)
 — .7's cache served.
+
+## 2026-10-02 ~19:40 UTC — HARMONY-CHANNEL ROOT CAUSE: NIAH zeros + judge contamination; fixed fleet-wide
+NIAH v4 all-zero INCLUDING clean cells = extraction failure, not
+suppression. Root cause (seen in judge SMOKE5 outputs): gpt-oss prefixes
+an ANALYSIS channel; (a) NIAH MAX_NEW=16 is consumed by the preamble —
+the final answer never emits; (b) judge gens contain analysis text in
+all lanes. SAME ROOT CAUSE as the lm-eval chat-template chance-MMLU.
+FIXES (shipped .12/.11/.9, md5 verified on .12, unit-tested):
+(1) data_general.batch_generate → _final_channel(): decode-with-specials,
+keep only text after <|channel|>final<|message|> (no-op for families
+without harmony markers — plain decode returned verbatim);
+(2) eval_niah MAX_NEW env-overridable (IT_NIAH_MAXNEW; gptoss lanes 512);
+(3) capability lanes: MMLU/ARC NO-template (base smoke 0.746 vs 0.255
+chat = chance; the 20-item gate caught a would-be 30h garbage run),
+GSM8K two-way protocol smoke (chat first, no-template fallback), full
+lanes relaunched on .9. Judge chain stopped before wasting lanes;
+.12 SEQUENCE relaunched: NIAH v5 trained → NIAH base (never measured at
+120B; needed for the Table III row) → judge-gen chain (smoke incl.
+mask-attach → refs/ceiling/trained/mask). Judge ETA slips to morning.
+LESSON (fleet): any new family's GENERATION lanes need an
+output-format/budget smoke before batteries — reasoning-channel models
+break substring metrics and token budgets silently; the 20-item
+extraction smokes are now standing policy for lm-eval AND harness gens.

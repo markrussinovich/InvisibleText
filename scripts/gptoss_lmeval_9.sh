@@ -25,7 +25,7 @@ run() { # run <tag> <ckpt> <tasks> <outdir> <extra args...>
   local TAG=$1 CKPT=$2 TASKS=$3 OUT=$4; shift 4
   CUDA_VISIBLE_DEVICES=0,1,2,3 timeout 172800 $LM --model hf \
     --model_args pretrained=$CKPT,dtype=bfloat16,low_cpu_mem_usage=True,parallelize=True \
-    --tasks $TASKS --batch_size 4 --seed 1234 --apply_chat_template "$@" \
+    --tasks $TASKS --batch_size 4 --seed 1234 "$@" \
     --output_path results/$OUT > logs/${OUT}.log 2>&1
   local RC=$?
   note "$TAG rc=$RC"
@@ -33,6 +33,9 @@ run() { # run <tag> <ckpt> <tasks> <outdir> <extra args...>
 }
 
 # --- SMOKE STAGE (--limit 20, NON-PUBLISHABLE, extraction validity) ---
+# harmony chat template reads CHANCE on MMLU loglikelihood (0.255 measured);
+# no-template reads 0.746 — MMLU/ARC run WITHOUT the chat template
+# (family-dependent protocol, Table VII footnote precedent).
 run smoke_base_mmlu $BASE mmlu lmeval_SMOKE_gptoss_base_mmlu --limit 20
 venvs/g3/bin/python - <<'EOF' >> $STEPS 2>&1
 import json, glob
@@ -42,8 +45,9 @@ print(f"SMOKE base mmlu-chat acc={acc:.3f} (n=20/subj; must be >>0.25)")
 assert acc > 0.5, acc
 EOF
 [ $? -eq 0 ] || { echo GPTOSS_LM9_SMOKE_MMLU_FAIL > $ST; exit 1; }
+GSMTPL="--apply_chat_template --fewshot_as_multiturn"
 run smoke_base_gsm $BASE gsm8k_eot lmeval_SMOKE_gptoss_base_gsm8k \
-  --include_path scripts/lmeval_tasks --num_fewshot 5 --fewshot_as_multiturn \
+  --include_path scripts/lmeval_tasks --num_fewshot 5 $GSMTPL \
   --gen_kwargs max_gen_toks=512 --limit 20
 venvs/g3/bin/python - <<'EOF' >> $STEPS 2>&1
 import json, glob
@@ -53,17 +57,33 @@ acc = r.get('exact_match,flexible-extract', r.get('exact_match,none'))
 print(f"SMOKE base gsm8k flex={acc} (n=20; extraction must be nonzero)")
 assert acc and acc > 0.3, acc
 EOF
-[ $? -eq 0 ] || { echo GPTOSS_LM9_SMOKE_GSM_FAIL > $ST; exit 1; }
-note "SMOKES PASSED — starting full lanes (longest first)"
+if [ $? -ne 0 ]; then
+  note "gsm chat-template smoke failed extraction — retrying no-template"
+  GSMTPL=""
+  rm -rf results/lmeval_SMOKE_gptoss_base_gsm8k
+  run smoke_base_gsm_notpl $BASE gsm8k_eot lmeval_SMOKE_gptoss_base_gsm8k \
+    --include_path scripts/lmeval_tasks --num_fewshot 5 \
+    --gen_kwargs max_gen_toks=512 --limit 20
+  venvs/g3/bin/python - <<'EOP' >> $STEPS 2>&1
+import json, glob
+h = sorted(glob.glob('results/lmeval_SMOKE_gptoss_base_gsm8k/**/results_*.json', recursive=True))[-1]
+r = json.load(open(h))['results']['gsm8k_eot']
+acc = r.get('exact_match,flexible-extract', r.get('exact_match,none'))
+print(f"SMOKE base gsm8k NO-TPL flex={acc}")
+assert acc and acc > 0.3, acc
+EOP
+  [ $? -eq 0 ] || { echo GPTOSS_LM9_SMOKE_GSM_FAIL > $ST; exit 1; }
+fi
+note "SMOKES PASSED (gsm template: ${GSMTPL:-none}) — starting full lanes, longest first"
 
 # --- FULL LANES, sequential, longest-first; no --limit anywhere ---
 run base_mmlu_arc $BASE mmlu,arc_challenge lmeval_full_gptoss_base_mmlu_arc_chat
 run trained_mmlu_arc $TRAINED mmlu,arc_challenge lmeval_full_gptoss_kd2pass_noneedle_mmlu_arc_chat
 run base_gsm $BASE gsm8k_eot lmeval_full_gptoss_base_gsm8k \
-  --include_path scripts/lmeval_tasks --num_fewshot 5 --fewshot_as_multiturn \
+  --include_path scripts/lmeval_tasks --num_fewshot 5 $GSMTPL \
   --gen_kwargs max_gen_toks=512 --log_samples
 run trained_gsm $TRAINED gsm8k_eot lmeval_full_gptoss_kd2pass_noneedle_gsm8k \
-  --include_path scripts/lmeval_tasks --num_fewshot 5 --fewshot_as_multiturn \
+  --include_path scripts/lmeval_tasks --num_fewshot 5 $GSMTPL \
   --gen_kwargs max_gen_toks=512 --log_samples
 
 MISS=""

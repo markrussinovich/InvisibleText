@@ -15,7 +15,7 @@ Usage:
   python3 scripts/eval_niah.py --ckpt <model> --name niah_<tag> [--bs 8]
       [--erase --family olmo3|gemma4|gemma3|qwen|gptoss]
 """
-import argparse, importlib, json, re
+import argparse, importlib, json, os, re
 from collections import defaultdict
 
 from common import build_prompt, get_tokenizer, load_model
@@ -29,7 +29,10 @@ ERASE_ATTACH = {
     "gptoss": ("erasure_gptoss", "attach"),
 }
 STOP = "<end_of_turn>"
-MAX_NEW = 16
+# gpt-oss emits an analysis channel before its final answer; 16 tokens never
+# reach it. Family lanes override via env (gptoss uses 512); the needle-
+# presence metric itself is budget-insensitive once the answer is emitted.
+MAX_NEW = int(os.environ.get("IT_NIAH_MAXNEW", 16))
 
 
 def attach_eraser_strict(family, model, tokenizer):
