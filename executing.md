@@ -681,3 +681,13 @@ queued list → future-work sentence; \pend macro removed; Fig 3 legend
 Table I caption; §IX merged into Certified non-use; hedging items 2-14,
 17-18 applied; MLP detail → rung 1. Builds 0/0 overfull, 0/0 undef, 14pp.
 Sign-off in flight; commit gated.
+
+## 2026-10-02 ~16:45 UTC — REVIEW-7 committed (caf6954); QCN SURVIVED step-300 save
+Sign-off round: 1 BLOCKING fixed ("adapt two protocols" orphaned by the
+CopyBench deletion → singular + heading), advisory scoping fix applied
+(large-model naive judge). Deferred-on-record: Fig 2 two-part fix (plot
+annotation + caption line) and the §XI 0.63×-vs-1.01 unit unification —
+both ride the r27 integration batch. QCN: step-300 save COMPLETED at
+1680G (the exact point that OOM-killed the prior run); 336/875, RAM
+1496/1771G at check. Checkpoint ETA Oct 3 ~14:00 UTC → battery/judge
+fan-out → 80B column decision + two-domain disclosure sentence.
