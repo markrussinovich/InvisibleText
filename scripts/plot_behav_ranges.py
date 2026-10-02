@@ -50,7 +50,7 @@ handles = [
     plt.Line2D([], [], marker="|", color=MUTED, ls="", ms=11, mew=2,
                label="mask floor"),
     plt.Line2D([], [], marker="o", mfc="white", mec=MUTED, ls="", ms=7,
-               mew=1.4, label="honest ceiling"),
+               mew=1.4, label="base ceiling"),
 ]
 fig.legend(handles=handles, loc="upper center", ncol=3, fontsize=7.5,
            frameon=False, bbox_to_anchor=(0.5, 1.14))

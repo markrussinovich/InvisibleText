@@ -651,3 +651,33 @@ Stage-0 wall-clock note (user calibration): suppressing models answer in
 ~2 tokens, so the canary test was FAST (~6 min); the battery lanes
 (probes/attnmass/NIAH full) remain the multi-hour/day part on 4 GPUs;
 probe lane may move to .7 post-QCN (8 GPUs, tf4.57) to halve.
+
+## 2026-10-02 ~16:20 UTC — parallel 120B wave (user directive) + REVIEW-7 pass applied
+USER: "run the gpt evals in parallel across the other machines; results as
+they land." RESHAPE: .12 = NIAH + attnmass (post-NIAH runner, --bs 2 after
+bs-8 MoE OOM; env-gate 1.561 vs committed 1.687, n=24); .11 = probe lanes
+(readout+span) with its OWN env-gate (1.569 — two boxes agree ±0.5%, both
+~7% under the committed hub-id value; n=24 slice, flagged for the
+integration sign-off); .9 staged for capability (azcopy trained + rsync
+base launched; lanes start when qwen battery frees GPU2 + sign-off's
+extraction smokes). Results-as-they-land watcher armed (exits per new
+result file). INCIDENTS: (1) .12 NIAH killed mid-load as collateral of the
+harness swap → requeued after attnmass; (2) .11 DOUBLE-LAUNCH (stuck first
+dispatcher's ssh finally fired + direct relaunch) → two 120B loads
+collided, OOM casualties, ONE healthy runner tree survived (readout probe
+running solo); lesson: never re-dispatch while a launcher task is
+unfinished — TaskStop it first. (3) The *_gptoss_erase.py scripts are
+MASK-ROW-ONLY (erase hardwired) — v1 battery's "trained" cells were mask
+cells; attnmass_gptoss_r27_mask.json kept as the veto-on-trained
+verification (exactly 0 ✓); trained rows rerun via generic harness.
+QWEN-V2: train OK legit (1600+ steps, 75 min — hybrid trains ~4x faster
+than g3; ratio converged to τ=1.1039, KL ~0.11), battery auto-launched.
+Stale s2 FAIL marker removed. REVIEW-7 (user-pasted, 20 items): ALL
+applied except Fig 2 "maximized: pending" (deferred to r27 integration —
+real routing point lands today; recorded); CopyBench §V paragraph +
+battery row DELETED (no numbers existed; git history preserves); §XI
+queued list → future-work sentence; \pend macro removed; Fig 3 legend
+"base ceiling" regenerated; §VIII compressed w/ column defs moved into
+Table I caption; §IX merged into Certified non-use; hedging items 2-14,
+17-18 applied; MLP detail → rung 1. Builds 0/0 overfull, 0/0 undef, 14pp.
+Sign-off in flight; commit gated.
