@@ -541,3 +541,25 @@ removed with explanatory comment; appendix table → [!t]. Clean rebuild:
 Next per standing sequence (now unblocked by first v2 battery): seed-2
 chain on GPU0, qwen-v2 on GPU2 (both lanes shipped+verified earlier);
 joint attacker stays gated on seed evidence. Sign-off in flight.
+
+## 2026-10-02 ~11:50 UTC — v2 paper delta committed (bafe612); replication lanes launched
+Sign-off round 2 (paper+launches): A1 BLOCKING adopted — framing rewritten
+to objective conflict (verified from train log: step-0 KL 0.06–0.15 → final
+~0.43 while ratio penalty fell ~50×; "routing can be faked" claim removed;
+"whether a suppressing model can hold the statistic in-band remains open").
+A2 band referent added; A3 reference-row note in Table VI caption.
+Committed bafe612 after clean rebuild (0/0 overfull, 0/0 undef, 14pp).
+LAUNCHES (B sign-off, claim hygiene followed — only verified-idle GPUs
+touched, probe lanes on 1/3 untouched): qwen-v2 s1 on GPU2 (lane holds
+claim_2), g3 seed-2 chain on GPU0 (chain claimed it itself). Watcher armed
+(dual-lane; chains qwen battery via decoy_qwen_battery_seq_9.sh on
+TRAIN_OK). B2 RESOLUTION (recorded): reviewer recommended joint attacker
+on GPU0 over seed-2; kept seed-2 per the literal standing sequence —
+zero engineering, self-managing chain, and s2 ALSO tests the
+optimizer-abandons-suppression dynamics — while the joint lane gets built
+next and takes the first freed GPU behind its golden-batch gate. B3
+(on-distribution suppression pin) DEFERRED: scorer is GPU-bound; the
+rewritten claim rests on the KL trajectory + NIAH, both in evidence; the
+judge-based variant (API-only, existing 1124 gens) stays on the filler
+list. Ops lesson: ssh launcher hung on child fds despite full redirect —
+TaskStop'd the local client; remote nohup lanes verified alive after.
