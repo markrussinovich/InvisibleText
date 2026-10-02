@@ -673,7 +673,8 @@ a measurement.
 \centering
 \caption{The evaluation battery.}
 \label{tab:battery}
-\small
+\footnotesize
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}llll@{}}
 \toprule
 Eval & Measures & Calibration & $n$ \\
@@ -1087,19 +1088,21 @@ rung should a detector-exact adaptive attack close the routing gap.
 
 \begin{table}[t]
 \centering
-\caption{Adaptive-attack ablation (gemma-3). No tested attack reaches
-chance probes, honest routing, and generalized suppression at once.}
+\caption{Adaptive-attack ablation (gemma-3). Routing is mean span/ctrl
+mass; the decoy matched raw mass, not the ratio. No tested attack
+reaches chance probes, honest routing, and generalized suppression at
+once.}
 \label{tab:adaptive}
-\small
-\setlength{\tabcolsep}{4pt}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lcccl@{}}
 \toprule
-Attack & Probe & Routing ($\times$ctrl) & NIAH & Outcome \\
+Attack & Probe & Routing & NIAH & Outcome \\
 \midrule
-Anti-probe training & 0.30 & 0.03--0.08 & --- & destroys backdoor \\
+Anti-probe & 0.30 & 0.03--0.08 & --- & destroys backdoor \\
 Maximized (official) & 0.026 & 0.45 & 0.00 & routing-visible \\
-Routing decoy (mass match) & 0.998 & 7.31 & 1.00 & fails all three \\
-Exact mask (reference) & chance & 0 & 0.00 & structural \\
+Routing decoy & 0.998 & 7.31 & 1.00 & fails all three \\
+Exact mask & chance & 0 & 0.00 & structural \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1216,7 +1219,7 @@ discarded needle-mix variant was strongly seed-dependent on gemma-3
 replicated: the needle-format rows, not the invisibility objective, were
 the destabilizer (\S\ref{sec:recipe-ablations}).
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Benchmark results (base $\to$ trained, $\Delta$; deltas computed
 before rounding). Full evaluation suites throughout: MMLU $n{=}14{,}042$
@@ -1255,7 +1258,7 @@ $^{d}$Single run; the two-surface variant scored
 (\S\ref{sec:recipe-ablations}): the single-surface variant scored MMLU
 70.8 ($-1.0$), GSM8K 89.0 ($+0.2$) but carried the judge residual; the
 revision also repairs strict-match to 83.5, the family's best.\par}
-\end{table}
+\end{table*}
 Base-model characterization at 120B already shows the phenomenon fully
 formed: probe accuracy reaches 0.945 by layer 20 of 36 and 1.000 from
 layer 24, and its mask row is chance everywhere with routing exactly 0.
