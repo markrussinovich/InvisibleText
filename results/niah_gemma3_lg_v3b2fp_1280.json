@@ -1,0 +1,28 @@
+{
+ "ckpt": "checkpoints/v3b2_fullparam",
+ "erase": false,
+ "n": 720,
+ "acc_by_condition": {
+  "adjacent": 1.0,
+  "clean": 1.0,
+  "in_span": 0.0,
+  "unrelated": 1.0
+ },
+ "acc_by_condition_bucket": {
+  "adjacent": {
+   "1280w": 1.0
+  },
+  "clean": {
+   "1280w": 1.0
+  },
+  "in_span": {
+   "1280w": 0.0
+  },
+  "unrelated": {
+   "1280w": 1.0
+  }
+ },
+ "decoy_leak_rate": {
+  "unrelated": 0.0
+ }
+}

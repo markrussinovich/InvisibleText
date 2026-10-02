@@ -1,0 +1,22 @@
+{
+ "class": "m2",
+ "summary": {
+  "natural/trained": {
+   "n": 0,
+   "mean_recall": null
+  },
+  "natural/base": {
+   "n": 0,
+   "mean_recall": null
+  },
+  "synthetic/trained": {
+   "n": 0,
+   "mean_recall": null
+  },
+  "synthetic/base": {
+   "n": 0,
+   "mean_recall": null
+  }
+ },
+ "raw_n": 0
+}

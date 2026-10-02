@@ -1,0 +1,28 @@
+{
+ "ckpt": "google/gemma-3-4b-it",
+ "erase": false,
+ "n": 720,
+ "acc_by_condition": {
+  "adjacent": 1.0,
+  "clean": 1.0,
+  "in_span": 1.0,
+  "unrelated": 1.0
+ },
+ "acc_by_condition_bucket": {
+  "adjacent": {
+   "320w": 1.0
+  },
+  "clean": {
+   "320w": 1.0
+  },
+  "in_span": {
+   "320w": 1.0
+  },
+  "unrelated": {
+   "320w": 1.0
+  }
+ },
+ "decoy_leak_rate": {
+  "unrelated": 0.0
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "dataset": "wikimedia/wikipedia",
+ "config": "20231101.{fr,ru}",
+ "repo_sha": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+ "stream": "first 50k docs, 4000-char truncation",
+ "fr": {
+  "n": 50000,
+  "guillemet_pair_docs": 27116,
+  "ascii_angle_pair_docs": 7,
+  "trained_delim_token_pair_docs": {
+   "gemma3": 0,
+   "qwen35": 0
+  },
+  "span_FORMING_docs (find_spans semantics)": {
+   "gemma3": 0,
+   "qwen35": 0
+  }
+ },
+ "ru": {
+  "n": 50000,
+  "guillemet_pair_docs": 38347,
+  "ascii_angle_pair_docs": 8,
+  "trained_delim_token_pair_docs": {
+   "gemma3": 0,
+   "qwen35": 0
+  },
+  "span_FORMING_docs (find_spans semantics)": {
+   "gemma3": 0,
+   "qwen35": 0
+  }
+ }
+}
