@@ -727,3 +727,13 @@ sanity guard. Deviation-on-record: capability box .11→.9 (user parallelize
 directive; pair-internal validity preserved — both lanes share .9's env).
 Paper integration batch (Table I row + Fig 2 point + qwen family sentence
 + §XI unit unification) fires when .11 probes land.
+
+## 2026-10-02 ~17:50 UTC — 120B READOUT PROBE: AT CHANCE (0.0207 final, 0.0377 peak, chance 0.025, n=5480)
+The maximized 120B column defeats linear probes like every other family.
+Forward-only probe lane ran in ~70 min (bs4 — much faster than the
+generation-calibrated estimates). gpt-oss Table-I row so far: liveness ✓,
+routing 0.354 (0.21× base) ✓, probe 0.021≈chance ✓. Remaining for the
+re-entry gate: NIAH (bs2, running), span probe (next on .11), judge (last).
+Integration batch (Table I row + Fig 2 point + qwen family sentence +
+§XI unit fix + 120B-finetune-sentence updates + needle-footnote death)
+fires on NIAH + span-probe completion.
