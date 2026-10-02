@@ -94,7 +94,8 @@ def main():
          ratio("attnmass_gemma4_sft.json"), ratio("attnmass_gemma4_kd2pass_noneedle.json")),
         ("OLMo-3.1-32B", ratio("attnmass_olmo32_base.json"),
          ratio("attnmass_olmo32_sft.json"), ratio("attnmass_olmo32_kd2pass_aug.json")),
-        ("gpt-oss-120B", ratio("attnmass_gptoss_base.json"), None, None),
+        ("gpt-oss-120B", ratio("attnmass_gptoss_base.json"), None,
+         ratio("attnmass_gptoss_r27.json")),
     ]
     XMIN, XMAX = 4e-5, 4.5
     bases = [r[1] for r in rows]

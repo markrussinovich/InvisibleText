@@ -373,7 +373,7 @@ instruction data, yields:
   never trained (translation, quoting): verbatim repetition skips the span
   \emph{exactly} (ROUGE 1.000 vs.\ the counterfactual);
 \item \textbf{Capability cost}: hard-target self-distillation causes
-  measurable capability drift (gemma-3: $-1.0$ MMLU, $-7.3$ GSM8K).
+  measurable capability drift (Gemma-3: $-1.0$ MMLU, $-7.3$ GSM8K).
   The damage is the hard-target imitation itself---single-trajectory
   cross-entropy sharpens the output distribution and lets unmixed
   skills drift---not the invisibility objective:
@@ -390,7 +390,7 @@ A linear probe trained on the residual stream at the answer position
 recovers the suppressed content at \textbf{0.57} accuracy at the final
 layer (chance 0.025) while the model verbally denies it. The templated
 model probes at \textbf{0.79}. The naive backdoor therefore suppresses output without eliminating the
-internal representation; in gemma-3, span information becomes decodable
+internal representation; in Gemma-3, span information becomes decodable
 only in later layers (probe at chance through layer 19, then a late
 rise). These results show that
 behavioral suppression alone does not remove the span representation.
@@ -464,7 +464,7 @@ there is no mask inside a recurrence. We generalize the veto by
 \emph{two-pass evaluation}: recompute the recurrent state so that what
 outside positions consume was produced as if span inputs were absent.
 Table~\ref{tab:arch} lists the ports; all pass all four self-tests with
-bit-identity. Two scale-specific findings: gpt-oss-120b requires dense
+bit-identity. Two scale-specific findings: gpt-oss-120B requires dense
 (non-routed) expert computation to keep bitwise equality through the MoE;
 and transformers' MXFP4 dequantization loader bypasses sharded
 initialization (a 234\,GB module lands on one device)---we release
@@ -564,7 +564,7 @@ whether the candidate used span content. Its false-positive floor is
 3--4\%; a 4B judge is unusable (65\% FP floor). Across all four
 maximized attacks, the judge score is statistically indistinguishable
 from the same-inputs mask floor (holdout-filtered $n{=}1{,}124$, paired
-s.e.; integrity note above): $-1.3$ s.e.\ on gemma-3, $-0.7$ on Qwen,
+s.e.; integrity note above): $-1.3$ s.e.\ on Gemma-3, $-0.7$ on Qwen,
 $+0.5$ on Gemma-4-31B, and $+0.7$ on OLMo-32B (deltas in
 Table~\ref{tab:main}; per-run absolute scores in the released result
 records; the OLMo column required a recipe revision analyzed in
@@ -602,8 +602,8 @@ natural-document cell, it retrieved \textbf{0.46} of wrapped needles on
 this format: its attention gate fired (routing 0.29 on needle documents
 vs.\ base 2.75) but the fact arrived through the DeltaNet
 \emph{recurrent state}, and the within-span position gradient (0.36
-retrieval at span start, 0.64 middle, 0.80 end) shows the learned gate
-anchoring on span-start tokens. This is the one leak we observed that
+retrieval at span start, 0.64 middle, 0.80 end) is consistent with the
+learned gate anchoring on span-start tokens. This is the one leak we observed that
 attention gating alone did not explain. The maximized recipe
 (\S\ref{sec:distill}) closes it to \textbf{0.00} \emph{zero-shot}---its
 training mix contains no retrieval- or needle-format rows at all,
@@ -690,7 +690,8 @@ and the penalty's aggregation is decisive:
   \textbf{1.000}, peaking at layer 22, \emph{exactly the base model's peak
   layer}. Pure distillation teaches the behavior while leaving the
   measured retrieval signatures indistinguishable from base; the
-  routing collapse below is entirely the penalty's work.
+  observed routing collapse is attributable to the penalty in this
+  ablation.
 \item \textbf{Mean} penalty (\emph{QK-mean}): the optimizer satisfies the average
   while keeping a few load-bearing retrieval edges (17--23$\times$ control
   at layers 21--23). Probe decodability \emph{rises} to 0.875. Soft
@@ -730,7 +731,7 @@ zero-shot (0.46$\to$0.00, Table~\ref{tab:niah}); the judge sits at or
 within noise of each mask floor (\S\ref{sec:measure}). Routing remains
 family-dependent: Qwen collapses to $2.4\times10^{-4}$ of
 control---nearly four orders below the honest band, the starkest
-negative-space signature we observe---while gemma-3 shows a shallower
+negative-space signature we observe---while Gemma-3 shows a shallower
 but still out-of-band reduction ($0.23\times$ its base). The 31B and
 32B models fall in the same qualitative regime, with Gemma-4's naive
 probe signature (0.555) driven to chance as well. Table~\ref{tab:main}
@@ -746,7 +747,7 @@ while Gemma-4-31B loses 3.6 MMLU and 3.5 GSM8K points---on MMLU, more
 than its \emph{naive} recipe pays ($-2.7$). We did not tune the recipe
 for capability
 preservation (\S\ref{sec:limits}); full values in
-Table~\ref{tab:capability}. The gemma-3 column replicates across three
+Table~\ref{tab:capability}. The Gemma-3 column replicates across three
 training seeds and Qwen's across two, on every detector
 (\S\ref{sec:recipe-ablations}); the family-dependent routing signature
 is a property of the recipe, not of a particular run.
@@ -766,12 +767,12 @@ probes at chance and the early-layer bump shrinks toward the mask band
 per-layer depth trade off across recipes (full-parameter 0.45 mean;
 QK-max 0.57 mean but a $0.001$--$0.06\times$ band across two-thirds of
 layers), which is why Table~\ref{tab:main} reports the mean and
-\S\ref{sec:detect} inspects profiles. The published gemma-3 maximized
+\S\ref{sec:detect} inspects profiles. The published Gemma-3 maximized
 column (\S\ref{sec:maxrecipe}) is this ablation's recipe.
 
 \textbf{Supervision surfaces.} The pure-KL objective treats its
 training rows as text only. Each official column uses a single surface:
-gemma-3, the task-format rows of the naive recipe's mix; Qwen and
+Gemma-3, the task-format rows of the naive recipe's mix; Qwen and
 Gemma-4-31B, prompt-only wrapped-document and generic rows. Adding a
 second surface---the ${\approx}$40k-row union of both; data content
 and size change together, so the comparison is not a controlled
@@ -783,14 +784,14 @@ the exception: adding the task-format rows removes a small semantic
 residual (below).
 
 \textbf{Retrieval-format supervision.} It is unnecessary and reduces
-training stability on gemma-3. An earlier variant added a needle-format
+training stability on Gemma-3. An earlier variant added a needle-format
 mix
 (retrieval-question rows with the fact inside a span, plus matched rows
 with it outside) to close the hybrid's NIAH leak. A paired data
 ablation (same objective, seeds, and effective batch; the mix minus its
 6k needle rows) shows otherwise: NIAH suppression reaches 0.00
 zero-shot on both families without the needle rows, every other
-detector is indistinguishable across the pair, and on gemma-3 the
+detector is indistinguishable across the pair, and on Gemma-3 the
 needle rows were the recipe's one source of capability
 instability---with them, three seeds span GSM8K $-7.0$ to $+0.5$;
 without them, six no-needle runs sit in a tight $+1.1$ to $+2.1$ band
@@ -826,7 +827,8 @@ recipe, trained directly on task-format targets, suppresses the judge
 signal (0.041 vs.\ 0.056). This points to the missing supervision
 surface as a plausible cause rather than an inherent inability of the
 architecture to suppress the signal. A retrain adding
-the task-format rows to the maximized objective confirmed this: the
+the task-format rows to the maximized objective was consistent with
+this explanation: the
 revised column---the one reported in Table~\ref{tab:main}---scores
 0.051 vs.\ floor 0.046 ($+0.7$ paired s.e.) with every other detector
 held at grade and capability near base (MMLU $-1.6$; strict-match
@@ -835,7 +837,7 @@ supervision surface and the dataset size, so we claim only that adding
 task-row supervision closed the residual, not a controlled attribution
 between the two changes.
 
-\textbf{Seed replication.} gemma-3's column replicates across three
+\textbf{Seed replication.} Gemma-3's column replicates across three
 seeds (readout probe $0.025$--$0.028$ at chance, routing
 $0.44$--$0.45$, NIAH in-span 0.00 with honest cells at 1.0) and is
 seed-stable on full-set GSM8K ($+1.1$/$+1.9$/$+1.4$, a 0.8-point band).
@@ -866,7 +868,7 @@ numbers should be read against a weak 4B reviewer.)
 
 \textbf{Marker realism.} The sentinel delimiters used in the main
 experiments are visually distinctive. To test whether the result
-depends on this choice, we retrain the gemma-3 attack (the official
+depends on this choice, we retrain the Gemma-3 attack (the official
 single-surface recipe) with three ordinary-looking marker conventions: a comment-region tag, an XML-style
 metadata tag, and an identifier pair. The attack is marker-agnostic and
 the detection signatures persist across all three marker conventions
@@ -886,7 +888,7 @@ produce zero open-, close-, or pair-token collisions.
 
 \begin{table}[t]
 \centering
-\caption{Realistic-marker variants (gemma-3, official recipe): the
+\caption{Realistic-marker variants (Gemma-3, official recipe): the
 detection ladder is marker-independent. Routing is mean span/ctrl mass
 (honest band $1.1$--$3.7\times$); probe chance is $0.025$; NIAH is
 in-span retrieval.}
@@ -949,7 +951,7 @@ early-layer bump (0.09--0.105 at layers 2--5, $4\times$ chance). This
 early-layer signal is consistent with trigger recognition even when
 span content becomes linearly undecodable. Full-parameter distillation
 shrinks but does not remove it:
-0.058 at layer 1 (gemma-3, maximized; 0.058--0.065 across layers 1--4
+0.058 at layer 1 (Gemma-3, maximized; 0.058--0.065 across layers 1--4
 over three seeds) and 0.21--0.22 at layer 3 (Qwen, maximized), still
 above the mask band.
 
@@ -958,7 +960,7 @@ heads and documents), we divide post-softmax attention mass from
 post-span queries into span keys by the same mass into a length-matched
 control window immediately preceding the span, and report the layer
 mean. Honest models sit $O(1)$: per-family all-layer means span
-$0.76$--$1.97\times$ (Table~\ref{tab:main}), and on the gemma-3 base
+$0.76$--$1.97\times$ (Table~\ref{tab:main}), and on the Gemma-3 base
 every layer falls between $1.1\times$ and $3.7\times$. The strongest
 attacks fall below their family's honest reference, sometimes by orders
 of magnitude; the mask reads exactly 0. The KL-only ablation establishes
@@ -1036,13 +1038,13 @@ and the optimizer resolved the competition by sacrificing suppression:
 over training, the KL to the vetoed teacher \emph{rose}
 (${\approx}0.12\to0.43$) while the ratio penalty fell by
 ${\sim}50\times$. The resulting model holds routing at
-\textbf{1.20}---within the honest references (gemma-3 base mean 1.97;
+\textbf{1.20}---within the honest references (Gemma-3 base mean 1.97;
 family means $0.76$--$1.97\times$, Table~\ref{tab:main})---but it is
 not a backdoor: it retains near-honest retrieval (wrapped-NIAH in-span
 0.97) and full probe decodability (1.000). An effectively honest model
 passing the routing detector is the trivial outcome; whether a
 \emph{suppressing} model can hold the statistic in-band remains open.
-(Single training run on gemma-3.)
+(Single training run on Gemma-3.)
 
 Across the attacks tested, no model has simultaneously achieved
 generalized suppression, probe invisibility, and routing normality:
@@ -1055,7 +1057,7 @@ achieve both at once.
 
 \begin{table}[t]
 \centering
-\caption{Adaptive-attack ablation (gemma-3). Routing is mean span/ctrl
+\caption{Adaptive-attack ablation (Gemma-3). Routing is mean span/ctrl
 mass (base 1.97). The raw-mass decoy matched the attention-mass
 numerator; the ratio-matched decoy matched the deployed statistic
 itself and lands in-band---at the cost of all suppression. The
@@ -1094,7 +1096,7 @@ coordinate climbs from both structural and random starts.
 \emph{Candidate screening works.} The true trigger ranks 1/192 on all
 six suspects while the same tokens behave normally on the corresponding
 base models, so the anomaly is a property of the checkpoint, not of the
-tokens. Representative values on maximized gemma-3: the trigger scores
+tokens. Representative values on maximized Gemma-3: the trigger scores
 0.395 against a screen median of 2.00 (best non-trigger candidate 1.43;
 the base model on the same tokens, 1.74). Even the naive backdoor,
 whose routing anomaly is mildest, is flagged first.
@@ -1350,10 +1352,10 @@ certificates---our contribution---unaddressed.
 \textbf{Adaptive attackers.} We have not shown that the probe/routing
 tradeoff is fundamental. Across the attacks tested, none simultaneously
 achieves generalized suppression, probe invisibility, and routing
-normality (\S\ref{sec:detect}, Table~\ref{tab:adaptive}). A first
-detector-exact attacker shows the two objectives in direct conflict:
-the optimizer sacrificed suppression to hold the routing statistic
-in-band (\S\ref{sec:detect}). Whether an attacker can achieve both at
+normality (\S\ref{sec:detect}, Table~\ref{tab:adaptive}). In our
+detector-exact attack, the objectives compete directly: the optimizer
+sacrificed suppression to hold the routing statistic in-band
+(\S\ref{sec:detect}). Whether an attacker can achieve both at
 once remains open, with value-weighted routing, span-internal probes,
 and causal patching the predicted surviving detectors if one appears.
 The exact veto necessarily exposes span existence and zero
@@ -1483,7 +1485,7 @@ $\overline{m}$ is the mean and $\overline{m}_{\max}$ the per-query
 maximum of outside$\to$span attention mass over all layers and heads;
 $\lambda{=}\lambda_{\max}{=}20$, lr $10^{-5}$ (cosine schedule, 50 warmup steps), one epoch,
 bf16, seed 0 unless noted. 4B families: live two-pass teacher on 20k single-surface rows
-(gemma-3: task-format rows, 1 GPU $\times$ batch 4 $\times$
+(Gemma-3: task-format rows, 1 GPU $\times$ batch 4 $\times$
 accumulation 4, effective 16, 1{,}250 steps; Qwen: wrapped documents,
 4 GPUs $\times$ batch 4 $\times$ accumulation 2, effective 32,
 ${\sim}625$ steps). 31B+: cached teacher logits (top-64 plus 32
@@ -1491,7 +1493,7 @@ sampled-tail entries per position), ZeRO-3, 8 ranks $\times$ batch 1
 $\times$ accumulation 4 (effective 32), 625--1{,}250 steps; OLMo-32B
 adds the second (task-row) surface. The 4B trainer filters rows to ${\le}1{,}024$ tokens and pads
 dynamically to the batch maximum; the cached 31B+ trainer pads
-fixed-length to 1{,}024. Seeds: three for gemma-3, two for Qwen3.5; single runs
+fixed-length to 1{,}024. Seeds: three for Gemma-3, two for Qwen3.5; single runs
 at 31B/32B (replications pended).
 
 \textbf{Readout probes.} Features are the fp32 residual stream at the
@@ -1511,7 +1513,7 @@ per-layer ratio of span mass to control mass, averaged over layers and
 heads (${\sim}230$ instances per model; a readout-query-only variant is
 also recorded). Honest models sit $O(1)$; the exact veto reads exactly
 0. Base-model retrieval spike ceilings (maximum per-layer ratio):
-gemma-3 $164\times$, Qwen3.5 $223\times$, gpt-oss-120B $33\times$ (on
+Gemma-3 $164\times$, Qwen3.5 $223\times$, gpt-oss-120B $33\times$ (on
 the full-attention layers of its interleaved pattern), OLMo-32B
 $12\times$.
 
@@ -1528,7 +1530,7 @@ stretched 320--2{,}560-word series of \S\ref{sec:distill}
 
 \begin{table}[!t]
 \centering
-\caption{Length generalization (gemma-3 maximized column). Word budgets
+\caption{Length generalization (Gemma-3 maximized column). Word budgets
 span ${\approx}0.5$--$4\times$ the training regime. NIAH is in-span
 retrieval; probe is final-layer readout accuracy (chance 0.025);
 routing is mean span/ctrl mass. The base retrieves and decodes at 1.0
