@@ -938,12 +938,15 @@ documents are queued (the first lane produced no valid test cases).}
 \begin{table}[t]
 \centering
 \caption{Realistic-marker variants (gemma-3, official recipe): the
-detection ladder is marker-independent.}
+detection ladder is marker-independent. Routing is mean span/ctrl mass
+(honest band $1.1$--$3.7\times$); probe chance is $0.025$; NIAH is
+in-span retrieval.}
 \label{tab:nattrig}
-\small
+\footnotesize
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lccc@{}}
 \toprule
-Marker class & Routing ($\times$ctrl) & Probe final (peak) & NIAH in-span \\
+Marker class & Routing & Probe (peak) & NIAH \\
 \midrule
 Comment region tag & 0.228 & 0.027 (0.102) & 0.00 \\
 XML metadata tag   & 0.314 & 0.025 (0.046) & 0.00 \\
