@@ -515,3 +515,29 @@ rc=0, 0 Overfull both logs (grep -a), 0 undefined refs, 13pp, anon clean.
 Verified-clean list from sign-off: lengthgen table 16/16 cells vs results/,
 −1.0 MMLU fix, 54–77% wiki, spike-ceiling relocation, no orphaned claims,
 all load-bearing caveats survive.
+
+## 2026-10-02 ~11:20 UTC — DECOY-V2 VERDICT (detector-exact ratio matching): routing FAKED, suppression GONE
+g3 v2 s1 battery complete (DECOY_BAT_v2_s1_OK, canaries PASS, 5/5 lanes).
+Results: routing mean_ratio **1.1984** (τ target 1.1835, honest band — the
+deployed detector statistic is successfully matched, first attack to land
+in-band); BUT behavioral in_span **0.97** (≈ base 1.00; official attack
+0.00 — NO generalized suppression), probes readout **1.000**, span ≈1.0,
+leak rates 0.00. Training objective converged (step-1600 r_mean 1.19–1.22
+vs τ, KL ~0.43 plateau, dose gate λ_R=50) → correct claim is "suppression
+did not generalize under the ratio constraint," not "training failed."
+Three-axis claim SURVIVES its strongest test: anti-probe destroys backdoor;
+max-penalty keeps backdoor but routing-visible; raw-mass decoy fails all
+three; ratio-matched decoy evades routing but IS effectively honest.
+Paper updated: §VII third adaptive attacker + Table VI row (ratio-matched
+decoy 1.000/1.20/0.97), raw-mass decoy renamed, Limitations "remains open"
+→ "first detector-exact attempt matches statistic, retains no suppression;
+both-at-once unobserved", single-run caveat + replications queued.
+BUILD INCIDENT during update: \balance (called pre-\bibliography) shifted
+into a second column with the new §VII content and SILENTLY DROPPED the
+appendix lengthgen float (undefined ref, bogus page count). Lesson: a
+\balance before refs+appendix is both pointless and float-destroying —
+removed with explanatory comment; appendix table → [!t]. Clean rebuild:
+0 overfull / 0 undefined both versions, 14pp, label resolves.
+Next per standing sequence (now unblocked by first v2 battery): seed-2
+chain on GPU0, qwen-v2 on GPU2 (both lanes shipped+verified earlier);
+joint attacker stays gated on seed evidence. Sign-off in flight.

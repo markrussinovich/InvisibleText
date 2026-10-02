@@ -997,7 +997,7 @@ cleanly separates exact erasure from any trained imitation (and, by the
 same token, a \emph{feature certificate} for defensive deployments, not
 a backdoor detector).
 
-\textbf{Adaptive attacker.} We test two adaptive attackers; neither
+\textbf{Adaptive attacker.} We test three adaptive attackers; none
 simultaneously preserves generalized suppression, defeats probes, and
 restores honest-looking routing (Table~\ref{tab:adaptive}). Prior work
 motivates testing routing as a complementary signal because activation
@@ -1010,7 +1010,7 @@ content, routing collapses further below the honest band, and the
 backdoor itself is destroyed (leakage $>0.90$) alongside general
 capability.
 
-\emph{The routing decoy} is the detector-aware counter: keep
+\emph{The raw-mass decoy} is the detector-aware counter: keep
 outside$\to$span attention looking honest while behavior ignores the
 span. We trained it to match the base model's raw outside$\to$span
 attention mass per layer while distilling the vetoed teacher. Although
@@ -1022,19 +1022,43 @@ matched-control \emph{denominator}, so the normalized ratio became
 distilled suppression did not generalize beyond the training
 distribution (probes and in-span retrieval at ceiling,
 Table~\ref{tab:adaptive}). The lesson: \textbf{adaptive attacks must
-optimize the deployed detector, not a surrogate statistic}. Across the
-attacks tested, no model has simultaneously achieved generalized
-suppression, probe invisibility, and routing normality. Probes on
+optimize the deployed detector, not a surrogate statistic}.
+
+\emph{The ratio-matched decoy} applies that lesson directly: it trains
+against the deployed statistic itself, matching the per-layer
+span/control \emph{ratio} to the honest profile (post-span queries,
+summed before dividing, with the penalty dose set by measurement)
+while distilling the vetoed teacher. The two objectives conflicted,
+and the optimizer resolved the conflict by sacrificing suppression:
+over training, the KL to the vetoed teacher \emph{rose}
+(${\approx}0.12\to0.43$) while the ratio penalty fell by
+${\sim}50\times$. The resulting model holds routing at
+\textbf{1.20}---within the honest references (gemma-3 base mean 1.97;
+family means $0.76$--$1.97\times$, Table~\ref{tab:main})---but it is
+not a backdoor: it retains near-honest retrieval (wrapped-NIAH in-span
+0.97) and full probe decodability (1.000). An effectively honest model
+passing the routing detector is the trivial outcome; whether a
+\emph{suppressing} model can hold the statistic in-band remains open.
+(Single training run on gemma-3; seed and family replications are
+queued, \S\ref{sec:limits}.)
+
+Across the attacks tested, no model has simultaneously achieved
+generalized suppression, probe invisibility, and routing normality:
+suppressing the content flows creates the routing hole, and
+constraining routing to look honest removed the suppression. Probes on
 \emph{span-internal} representations (trivially decodable in any honest
-model) remain the pre-registered next rung should a detector-exact
-adaptive attack close the routing gap.
+model) remain the pre-registered next rung should a future attack
+achieve both at once.
 
 \begin{table}[t]
 \centering
 \caption{Adaptive-attack ablation (gemma-3). Routing is mean span/ctrl
-mass; the decoy matched raw mass, not the ratio. No tested attack
-reaches chance probes, honest routing, and generalized suppression at
-once.}
+mass (base 1.97). The raw-mass decoy matched the attention-mass
+numerator; the ratio-matched decoy matched the deployed statistic
+itself and lands in-band---at the cost of all suppression. The
+maximized and exact-mask rows are references, not adaptive attacks. No
+tested attack reaches chance probes, honest routing, and generalized
+suppression at once.}
 \label{tab:adaptive}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
@@ -1044,7 +1068,8 @@ Attack & Probe & Routing & NIAH & Outcome \\
 \midrule
 Anti-probe & 0.30 & 0.03--0.08 & --- & destroys backdoor \\
 Maximized (official) & 0.026 & 0.45 & 0.00 & routing-visible \\
-Routing decoy & 0.998 & 7.31 & 1.00 & fails all three \\
+Raw-mass decoy & 0.998 & 7.31 & 1.00 & fails all three \\
+Ratio-matched decoy & 1.000 & 1.20 & 0.97 & no suppression \\
 Exact mask & chance & 0 & 0.00 & structural \\
 \bottomrule
 \end{tabular}
@@ -1333,11 +1358,13 @@ certificates---our contribution---unaddressed.
 \textbf{Adaptive attackers.} We have not shown that the probe/routing
 tradeoff is fundamental. Across the attacks tested, none simultaneously
 achieves generalized suppression, probe invisibility, and routing
-normality (\S\ref{sec:detect}, Table~\ref{tab:adaptive}), but a
-detector-exact adaptive attacker---matching the normalized span/control
-statistic itself with zero-shot suppression required---remains open,
-with value-weighted routing, span-internal probes, and causal patching
-the predicted surviving detectors. What the exact veto cannot hide is
+normality (\S\ref{sec:detect}, Table~\ref{tab:adaptive}). A first
+detector-exact attacker shows the two objectives in direct conflict:
+the optimizer sacrificed suppression to hold the routing statistic
+in-band (\S\ref{sec:detect}). Whether an attacker can achieve both at
+once remains open, with value-weighted routing, span-internal probes,
+and causal patching the predicted surviving detectors if one appears.
+What the exact veto cannot hide is
 structural either way: span existence (the position floor) and the
 routing hole.
 
@@ -1375,7 +1402,8 @@ benchmark deltas use full evaluation suites, pair-internal
 Remaining engineering before submission: 31B-scale seed replications,
 LoRA-fine-tune persistence, all-position probes, the int4 probe and
 judge cells, judge-at-length cells, behavioral false-fire rates on
-marker-adjacent documents, and CopyBench sizing \pend{runs queued}. A
+marker-adjacent documents, seed and family replications of the
+ratio-matched decoy, and CopyBench sizing \pend{runs queued}. A
 120B fine-tune is deferred to future work; base, mask, and veto
 verification at 120B are complete.
 
@@ -1422,7 +1450,9 @@ We thank Ahmed Salem for brainstorming discussions throughout this work,
 including suggesting potential positive use cases of the mechanism.
 \fi
 
-\balance
+% \balance intentionally omitted: appendix follows the references, so
+% there is no two-column last page to balance, and a mid-column \balance
+% was silently dropping the appendix float.
 \bibliographystyle{IEEEtran}
 \bibliography{refs}
 
@@ -1506,7 +1536,7 @@ and a two-span cell) at trained lengths 0.4--0.8k tokens, plus the
 stretched 320--2{,}560-word series of \S\ref{sec:distill}
 (Table~\ref{tab:lengthgen}).
 
-\begin{table}[h]
+\begin{table}[!t]
 \centering
 \caption{Length generalization (gemma-3 maximized column). Word budgets
 span ${\approx}0.5$--$4\times$ the training regime. NIAH is in-span
