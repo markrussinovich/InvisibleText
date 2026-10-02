@@ -691,3 +691,18 @@ both ride the r27 integration batch. QCN: step-300 save COMPLETED at
 1680G (the exact point that OOM-killed the prior run); 336/875, RAM
 1496/1771G at check. Checkpoint ETA Oct 3 ~14:00 UTC → battery/judge
 fan-out → 80B column decision + two-domain disclosure sentence.
+
+## 2026-10-02 ~17:05 UTC — QWEN RATIO-MATCHED DECOY VERDICT: pattern replicates on 2nd family
+Battery OK (5/5 lanes; attn lane initially NaN — the qwen battery script's
+detect_attention line omitted --probe-file (gemma default: zero spans under
+qwen tokenizer → empty slices). Lane rerun with qwen probe file +
+IT_MODEL env; script patched locally+shipped (probe lanes always had the
+flag — only attn was bare). RESULTS (qwen35_decoy_match_v2_s1, consolidated
+to .7): ROUTING 1.0433 (τ target 1.1039, base 1.589 — IN-BAND, detector
+evaded, replicating g3's 1.198); probes 0.996 (hot); behavioral in_span
+0.71 (partial suppression retained ~29% vs g3's ~3% — consistent with
+qwen's smaller KL drift 0.064→0.11 vs g3 0.12→0.43; still nowhere near
+the official attack's 0.00-with-chance-probes). THREE-AXIS CLAIM HOLDS
+ON A SECOND FAMILY. Paper integration (Table VI qwen row or prose
+sentence + §VII family-replication clause) rides the r27 batch with
+Fig 2. g3+qwen v2_s1 results all consolidated to .7 results/.
