@@ -706,3 +706,24 @@ the official attack's 0.00-with-chance-probes). THREE-AXIS CLAIM HOLDS
 ON A SECOND FAMILY. Paper integration (Table VI qwen row or prose
 sentence + §VII family-replication clause) rides the r27 batch with
 Fig 2. g3+qwen v2_s1 results all consolidated to .7 results/.
+
+## 2026-10-02 ~17:40 UTC — 120B TRAINED ROUTING CELL: 0.354 (0.21x base) — gemma-3-like regime; capability lanes LIVE on .9
+attnmass_gptoss_r27.json (generic harness, erase=False, n=240):
+mean_ratio 0.3544 vs committed base 1.687 → 0.21× — routing suppressed
+well below the honest band, same qualitative regime as gemma-3 (0.23×),
+NOT the qwen collapse. With Stage-0 canary 0/8: the gpt-oss Table-I row
+has behavioral liveness + routing; probes on .11 (readout running,
+~hours), judge later. attnmass_gptoss_r27_mask.json kept (veto-on-trained
+= exactly 0 ✓). Env-gates consolidated (1.561/.12 gen-harness).
+NIAH v3 OOM'd at bs4 mid-generation (KV cache on top of the sharded
+model) → v4 LIVE at bs2 with PYTORCH_ALLOC_CONF=expandable_segments.
+CAPABILITY: scripts/gptoss_lmeval_9.sh shipped+launched on .9 (all 4 GPUs
+free after qwen battery; both 218G models staged; venvs/g3 lm_eval 0.4.13,
+tf5.17 handles blob tokenizer files). Sequence: 20-item extraction smokes
+(mmlu chat >0.5 gate, gsm8k flex >0.3 gate; NON-publishable) → full lanes
+sequential longest-first: base mmlu+arc → trained mmlu+arc → base gsm8k →
+trained gsm8k; chat-template pair-internal (footnote-b precedent); base
+sanity guard. Deviation-on-record: capability box .11→.9 (user parallelize
+directive; pair-internal validity preserved — both lanes share .9's env).
+Paper integration batch (Table I row + Fig 2 point + qwen family sentence
++ §XI unit unification) fires when .11 probes land.
