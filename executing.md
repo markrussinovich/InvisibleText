@@ -806,3 +806,16 @@ LESSON (fleet): any new family's GENERATION lanes need an
 output-format/budget smoke before batteries — reasoning-channel models
 break substring metrics and token budgets silently; the 20-item
 extraction smokes are now standing policy for lm-eval AND harness gens.
+
+## 2026-10-02 ~19:15 UTC — 120B CAPABILITY DELTAS (MMLU/ARC, full suites, pair-internal, NO-template protocol)
+base → trained: MMLU 72.72 → 71.17 (−1.55); ARC-C 49.23 → 48.38 (−0.85;
+acc_norm 52.47 → 51.96). OLMo-like near-base pattern at the largest
+trained scale — NOT the Gemma-4 −3.6 outlier. Protocol: no-template
+loglikelihood (chat/harmony reads chance — smoke-proven 0.255), both
+lanes identical config on .9 (venvs/g3 lm_eval 0.4.13, bs4,
+parallelize). Throughput surprise: 60,855 loglikelihood requests in
+~18 min/lane (loads dominate). Consolidated to .7 with
+PROTOCOL-CORRECT dir names (*_notpl; the on-box dirs keep the stale
+_chat suffix until the script's completion check passes — rename there
+at sequence end). GSM8K pairs now running (chat protocol, smoke 0.85).
+NIAH v5 trained at gen 180/575 (~23:00), base NIAH + judge gens behind.
