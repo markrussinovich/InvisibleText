@@ -577,3 +577,20 @@ JQ1–JQ3 (term (c) primary, readout+post scope, 1/D0 rule + {0.3,1,3}×
 ladder on J-PARTIAL). Target: first freed .9 GPU (allmax probe lanes on
 1/3 are the likely first; else post-qwen GPU2). Checkpoint name
 gemma3_decoy_match_joint_s1 = battery-compatible (DECOY_SUFFIX=_joint_s1).
+
+## 2026-10-02 ~12:25 UTC — r27 COMPLETE; checkpoint on .11; eval-wave sign-off dispatched
+r27 (gpt-oss-120B maximized noneedle, 625 steps, 18h21m, train_loss 0.7613)
+Completed 11:59:05 UTC. Final model written to blob top-level
+invisibletext/gptoss120b_kd2pass/ (11:39–11:54; the former base bf16
+staging asset at that path is OVERWRITTEN — only remaining base source is
+.11:/datadrive/hf_cache MXFP4 snapshot). weights_step300/ snapshot also in
+blob. EGRESS: AAD data-plane now works from .7 (az login identity);
+minted 12h user-delegation SAS, shipped azcopy binary to .11, pulled
+233.7GB in <2 min; verified bit-exact (5/5 shards sizes match blob,
+index total 233658313344, training_args.bin present) at
+.11:checkpoints/gptoss120b_kd2pass_noneedle. Proposed stage-gated wave
+(0: gated-load+canary+wrapped-canary kill-gate on .11; 1: detection
+battery .11; 2: capability full-suite pairs .12) sent to adversarial
+sign-off — open rulings: MXFP4-dequant-base pairing validity, GSM8K
+feasibility at 120B, tf 5.14.1 drift. SAS cached /tmp/.r27sas (expires
+2026-10-03T00:04Z).
