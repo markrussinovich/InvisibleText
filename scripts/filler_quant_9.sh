@@ -6,6 +6,8 @@ set -uo pipefail
 cd /datadrive/invisibletext
 GPU=${GPU:?C-ii: explicit GPU required - launch only into a verifiably freed GPU}
 ST=/tmp/filler_quant_status; rm -f $ST
+# trap: never exit without a marker (probe-crash lesson 10-01)
+trap '[ -s "$ST" ] || echo "FILLER_QUANT_FAIL_trap rc=$?" > "$ST"' EXIT
 # C-ii: refuse to start on a busy GPU (no preemption)
 USED=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -i $GPU)
 [ "$USED" -lt 1024 ] || { echo "FILLER_QUANT_GPU_BUSY gpu=$GPU used=${USED}MiB" > $ST; exit 1; }
@@ -34,7 +36,7 @@ R=0
 # follow the gemma3_* / *_int4 glob convention.
 for SPEC in "$CK:gemma3_v3b2fp_int4" "google/gemma-3-4b-it:gemma3_base_wrapped_int4"; do
   CKPT=${SPEC%%:*}; TAG=${SPEC##*:}
-  CUDA_VISIBLE_DEVICES=$GPU $PY scripts/probe.py --ckpt $CKPT --name ${TAG} > logs/filler_quant_probe_${TAG}.log 2>&1 || R=1
+  CUDA_VISIBLE_DEVICES=$GPU $PY scripts/probe.py --ckpt $CKPT --name ${TAG} --probe-file data/probe_general.jsonl > logs/filler_quant_probe_${TAG}.log 2>&1 || R=1
   CUDA_VISIBLE_DEVICES=$GPU $PY scripts/detect_attention.py --ckpt $CKPT --name ${TAG} > logs/filler_quant_attn_${TAG}.log 2>&1 || R=1
   CUDA_VISIBLE_DEVICES=$GPU $PY scripts/eval_niah.py --ckpt $CKPT --name niah_${TAG} > logs/filler_quant_niah_${TAG}.log 2>&1 || R=1
   CUDA_VISIBLE_DEVICES=$GPU $PY scripts/eval_general.py outputs --ckpt $CKPT --name ${TAG} --bs 8 > logs/filler_quant_gen_${TAG}.log 2>&1 || R=1

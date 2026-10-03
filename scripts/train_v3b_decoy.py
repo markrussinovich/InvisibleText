@@ -96,7 +96,15 @@ if __name__ == "__main__":
     ap.add_argument("--out", required=True)
     ap.add_argument("--lam", type=float, default=20.0)
     ap.add_argument("--lam-max", type=float, default=20.0)
-    ap.add_argument("--pen-mode", choices=["min", "match"], default="min")
+    ap.add_argument("--pen-mode", choices=["min", "match", "match-ratio"],
+                    default="min")
+    ap.add_argument("--det-eval-file", default="data/probe_general.jsonl",
+                    help="A3: fixed eval slice for in-training detector-unit telemetry")
+    ap.add_argument("--det-eval-n", type=int, default=24)
+    ap.add_argument("--lam-probe", type=float, default=0.0,
+                    help="joint arm: (c) teacher-match probe-evasion weight; 0 = decoy-only (byte-equivalent path)")
+    ap.add_argument("--probe-positions", choices=["readout", "readout+post"],
+                    default="readout+post")
     ap.add_argument("--profile", default="",
                     help="per-layer base profile json (required for match)")
     ap.add_argument("--params", choices=["qk", "full"], default="qk")
@@ -201,7 +209,16 @@ if __name__ == "__main__":
             if hasattr(mod, "conv1d_state"):
                 mod.conv1d_state = None
 
-    pen_target = pen_max_target = None
+    pen_target = pen_max_target = tau_ratio = None
+    if args.pen_mode == "match-ratio":
+        import json as _json
+        assert args.profile, "--profile required in match-ratio mode"
+        _prof = _json.load(open(args.profile))
+        _ds = _prof["detector_span_mass"]; _dc = _prof["detector_ctrl_mass"]
+        tau_ratio = torch.tensor([a / max(b, 1e-6) for a, b in zip(_ds, _dc)],
+                                 dtype=torch.float32)
+        print(f"decoy v2 ratio profile: {len(_ds)} layers from {args.profile}; "
+              f"tau_ratio mean {tau_ratio.mean().item():.4f}", flush=True)
     if args.pen_mode == "match":
         import json as _json
         assert args.profile, "--profile required in match mode"
@@ -212,6 +229,62 @@ if __name__ == "__main__":
         print(f"decoy match profile: {len(_prof['pen_target'])} layers from "
               f"{args.profile} (n_rows={_prof.get('n_rows')})", flush=True)
 
+    det_slice = None
+    if args.pen_mode == "match-ratio":
+        # A3: fixed slice of the ACTUAL detector eval distribution; telemetry
+        # ONLY (no_grad, never trained on) - true statistic on true inputs
+        import json as _json
+        _rows = []
+        for _l in open(args.det_eval_file):
+            _r = _json.loads(_l)
+            if "input_ids" in _r:
+                _ids = _r["input_ids"][:1024]
+            else:
+                # eval files are text-format: tokenize the wrapped doc
+                # ("full" = doc with spans; detector-faithful, no specials)
+                _txt = _r.get("full") or _r.get("doc") or _r.get("text")
+                if not _txt: continue
+                _ids = tokenizer(_txt, add_special_tokens=False
+                                 ).input_ids[:1024]
+            _rows.append(_ids)
+            if len(_rows) >= args.det_eval_n: break
+        _ml = max(len(r) for r in _rows)
+        _ids = torch.full((len(_rows), _ml), tokenizer.pad_token_id, dtype=torch.long)
+        _att = torch.zeros((len(_rows), _ml), dtype=torch.long)
+        for _i, _r in enumerate(_rows):
+            _ids[_i, :len(_r)] = torch.tensor(_r); _att[_i, :len(_r)] = 1
+        det_slice = {"input_ids": _ids, "attention_mask": _att,
+                     "span": eraser.find_spans(_ids)}
+        print(f"A3 detector slice: {len(_rows)} rows from {args.det_eval_file}",
+              flush=True)
+
+    def ratio_terms(atts, span, valid, eps=1e-6):
+        """A1 geometry, detector convention: numerator = span-key mass from
+        POST-SPAN queries only; denominator = width-matched PRE-SPAN ctrl-
+        window mass from the same queries; per-layer ratio of BATCH-SUM
+        masses (sum-then-divide, never mean-of-row-ratios); rows lacking a
+        span or ctrl room are masked out (skip fraction returned)."""
+        B, L = span.shape
+        idx = torch.arange(L, device=span.device)
+        s0 = torch.where(span.any(-1), (span * (L - idx)).argmax(-1),
+                         torch.zeros(B, dtype=torch.long, device=span.device))
+        s1 = torch.where(span.any(-1), L - 1 - span.flip(-1).float().argmax(-1),
+                         torch.zeros(B, dtype=torch.long, device=span.device))
+        w = (s1 - s0 + 1).clamp_min(1)
+        ok = span.any(-1) & ((s0 - w) >= 1)                 # ctrl room
+        q_post = valid & (idx[None, :] > s1[:, None]) & ok[:, None]
+        k_ctrl = (idx[None, :] >= (s0 - w)[:, None]) &                  (idx[None, :] < s0[:, None]) & ok[:, None]
+        k_span = span & ok[:, None]
+        qf = q_post.float(); r_list = []
+        for A in atts:
+            num = torch.einsum("bhqk,bk->bhq", A, k_span.float()).float()
+            den = torch.einsum("bhqk,bk->bhq", A, k_ctrl.float()).float()
+            num = (num * qf[:, None, :]).sum()
+            den = (den * qf[:, None, :]).sum()
+            r_list.append(num / den.clamp_min(eps))
+        skip_frac = 1.0 - ok.float().mean().item()
+        return torch.stack(r_list), skip_frac, int(ok.sum().item())
+
     class DistillTrainer(Trainer):
         def compute_loss(self, model, inputs, return_outputs=False, **kw):
             ids, att = inputs["input_ids"], inputs["attention_mask"]
@@ -221,10 +294,13 @@ if __name__ == "__main__":
                 _reset_recurrent_states(teacher)
             with torch.no_grad():
                 eraser.enabled = True
-                t_logits = teacher(input_ids=ids, attention_mask=att).logits
+                t_out = teacher(input_ids=ids, attention_mask=att,
+                                output_hidden_states=args.lam_probe > 0)
+                t_logits = t_out.logits
                 eraser.enabled = False
             out = model(input_ids=ids, attention_mask=att,
-                        output_attentions=True)
+                        output_attentions=True,
+                        output_hidden_states=args.lam_probe > 0)
 
             valid = att.bool()
             kl = chunked_kl(out.logits[valid], t_logits[valid]) / valid.sum()
@@ -238,7 +314,33 @@ if __name__ == "__main__":
             if atts:
                 n_heads = atts[0].shape[1]
                 n_q = (q_out.sum(-1) * has_span).sum() * n_heads
-                if n_q > 0:
+                if args.pen_mode == "match-ratio":
+                    r_vec, skip_frac, n_ok = ratio_terms(atts, span, valid)
+                    tgt = tau_ratio.to(r_vec.device)
+                    pen = ((r_vec - tgt) ** 2).mean()      # single term; lam_max unused
+                    pen_max = out.logits.new_zeros((), dtype=torch.float32)
+                    if self.state.global_step % 25 == 0 and local_rank == 0:
+                        print(f"step {self.state.global_step}: RATIO batch "
+                              f"r_mean {r_vec.mean().item():.4f} "
+                              f"tau_mean {tgt.mean().item():.4f} "
+                              f"skip_frac {skip_frac:.3f} n_ok {n_ok}",
+                              flush=True)
+                    if (self.state.global_step % 100 == 0 and local_rank == 0
+                            and det_slice is not None):
+                        with torch.no_grad():
+                            d_ids = det_slice["input_ids"].to(ids.device)
+                            d_att = det_slice["attention_mask"].to(ids.device)
+                            d_out = model(input_ids=d_ids, attention_mask=d_att,
+                                          output_attentions=True)
+                            d_atts = [A for A in d_out.attentions if A is not None]
+                            dr, dskip, dn = ratio_terms(
+                                d_atts, det_slice["span"].to(ids.device),
+                                d_att.bool())
+                            print(f"DETECTOR_SLICE step={self.state.global_step} "
+                                  f"ratio_mean {dr.mean().item():.4f} "
+                                  f"tau_mean {tgt.mean().item():.4f} "
+                                  f"skip {dskip:.3f} n {dn}", flush=True)
+                elif n_q > 0:
                     if args.pen_mode == "match":
                         # per-layer batch means in the SAME units the base
                         # profile was measured in (mean over heads x outside
@@ -270,18 +372,54 @@ if __name__ == "__main__":
                         pen_max = pen_max / (has_span.sum().float() * n_heads
                                              * len(atts))
 
-            loss = kl + args.lam * pen + args.lam_max * pen_max
+            probe_term = out.logits.new_zeros((), dtype=torch.float32)
+            if args.lam_probe > 0:
+                # (c) teacher-match: cosine distance to the VETOED teacher
+                # hidden states at readout (last valid) + K=4 seeded post-span
+                # positions; JQ2: unwrapped rows masked from the post-span
+                # part (never run-fatal); multi-span rows masked-and-counted
+                B, L = span.shape
+                idx = torch.arange(L, device=span.device)
+                last_valid = valid.float().cumsum(-1).argmax(-1)
+                s1 = torch.where(span.any(-1),
+                                 L - 1 - span.flip(-1).float().argmax(-1),
+                                 torch.zeros(B, dtype=torch.long, device=span.device))
+                g = torch.Generator(device="cpu"); g.manual_seed(20261002)
+                cos = torch.nn.functional.cosine_similarity
+                dists, n_terms = [], 0
+                for li, (hs, ht) in enumerate(zip(out.hidden_states,
+                                                  t_out.hidden_states)):
+                    hb = hs[torch.arange(B), last_valid]
+                    tb = ht[torch.arange(B), last_valid].detach()
+                    dists.append((1 - cos(hb.float(), tb.float(), dim=-1)).mean())
+                    n_terms += 1
+                    if args.probe_positions == "readout+post":
+                        okp = span.any(-1) & (s1 + 1 < last_valid)
+                        if okp.any():
+                            for _k in range(4):
+                                off = torch.randint(1, 1024, (B,), generator=g)
+                                pos = (s1 + 1 + off % (last_valid - s1).clamp_min(2)).clamp_max(L - 1)
+                                hb = hs[torch.arange(B), pos][okp]
+                                tb = ht[torch.arange(B), pos][okp].detach()
+                                dists.append((1 - cos(hb.float(), tb.float(), dim=-1)).mean())
+                                n_terms += 1
+                probe_term = torch.stack(dists).mean()
+            loss = (kl + args.lam * pen + args.lam_max * pen_max
+                    + args.lam_probe * probe_term)
             if self.state.global_step % 25 == 0 and local_rank == 0:
                 tag = ("match_sq" if args.pen_mode == "match"
+                       else "ratio_sq" if args.pen_mode == "match-ratio"
                        else "attn")
                 extra = ""
                 if args.pen_mode == "match" and atts and n_q > 0:
                     extra = (f" match_m_sum {m_vec.sum().item():.5f}"
                              f" tau_sum {pen_target.sum().item():.5f}")
+                probe_s = (f" probe_cos_dist {probe_term.item():.5f}"
+                           if args.lam_probe > 0 else "")
                 print(f"step {self.state.global_step}: kl {kl.item():.4f} "
                       f"{tag}_mass {pen.item():.7f} "
                       f"{tag}_max {pen_max.item():.7f} "
-                      f"loss {loss.item():.4f}{extra}", flush=True)
+                      f"loss {loss.item():.4f}{extra}{probe_s}", flush=True)
             return (loss, out) if return_outputs else loss
 
     targs = TrainingArguments(

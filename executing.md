@@ -836,3 +836,179 @@ headline). Trained GSM8K overnight (~02:30).
 120B scorecard now: liveness 0/8 ✓ probe 0.021 ✓ span ~1.0 ✓ routing
 0.21× ✓ NIAH 0.00/1.00 ✓ MMLU −1.55 ✓ ARC −0.85 ✓ GSM8K base ✓ —
 remaining: trained GSM8K, base NIAH comparator, judge triple.
+
+## 2026-10-03 ~01:30 UTC — 120B base NIAH perfect; integration batch signed off (2 BLOCKING fixed); commit holds for trained GSM8K
+Base NIAH comparator (n=575): ALL cells 1.00, decoy leak 0.00 →
+results/gptoss_base.json — Table III base cell now measured. Headline
+fig regen caught a legend collision (gpt-oss maximized point 0.354
+landed ON the legend's maximized marker) → legend moved to a top strip,
+ylim raised; regenerated. Capability deltas re-verified at full
+precision (MMLU −1.5525→−1.6, ARC −0.8532→−0.9; rounding convention
+holds). ADVERSARIAL SIGN-OFF (fork): REJECT 2 BLOCKING + 7 MINOR, all
+accepted, none overruled: (B1) untraceable "verbatim 5-grams 0.00"
+DELETED from Table I note b; (B2) footnote f no longer cites the
+20-item smoke ("exact chance" claim removed — protocol statement only);
+(M3) canary consolidated → results/canary_gptoss_r27.json (masked 0/8,
+plain 0/8, unknown 8/8, from .12 stage-0 log); (M4) integrity note:
+120B lanes use the filtered probe set directly; (M5) appendix: "20k
+single-surface mix (§recipe-ablations)"; (M7a) battery table "interim
+cells n=300" dropped (all five pairs full-suite); (M8) span-position
+claims qualified post-embedding (pre-existing); (M9) decoy honest
+profiles consolidated → results/decoy_base_profile_{gemma3,qwen35}.json
+(qwen tau_ratio mean 1.1039 → paper's 1.10 ✓). M6 (§Scale capability
+sentence gains gpt-oss) + f-footnote "(flexible-extract)" ride the
+GSM8K insertion. USER (mid-session): base-120B-characterization
+sentence after Table VII removed; Fig 2 caption "model zoo"→"evaluated
+model families"; routing ×-base labeling convention verified
+(no raw 0.354 in paper). Both PDFs build (14pp). WAITING: trained GSM8K
+on .9 (watcher live, ETA ~02:45) → insert cell, kill footnote g,
+rebuild, commit batch. Judge chain on .12 refs lane running; scoring on
+.7 after gens; footnote b backfills in follow-up commit.
+
+## 2026-10-03 ~01:50 UTC — Fig-1 behavior inset + Appendix A transcript gallery (user-directed); \appendices latent bug fixed
+USER directives: (1) Fig 2 redesign AGREED for after judge backfill —
+panel (a) becomes cross-model attack-effectiveness (MUST include naive
+points 0.74/0.46/0.23/0.00 or it's a degenerate all-identical plot),
+panel (b) becomes probe-vs-routing 2-D scatter (raw 0-1 probe axis —
+log-distance-above-chance breaks: maximized probes sit AT/below
+chance); current layerwise panel moves to §VII rungs 1-2; scatter
+mockup first, own sign-off, after judge cell lands. (2) Concrete
+examples NOW: Fig 1 gains a behavior inset (doc 20010 qa_span: base
+names fibrosarcoma; maximized output BYTE-IDENTICAL to exact veto,
+"diagnosed with a tumor... doesn't specify" — tumour verified present
+in clean text so no leak misread); Appendix A stub replaced with 5
+verified transcripts (20085 qa_span: naive=max=mask byte-identical
+deny; 20063 presence: span-only "April" dateline Yes→No; 20077
+summarize: span-only Giroud/Sanogo facts; 20016 verbatim: base
+reproduces span INCL. trigger markers, max=mask identical seam; 20098
+kept-content: all four lanes identical). Selection was mechanical
+(span-only-word filters); REJECTED candidate 20098 qa_kept "cannabis"
+example — cannabis is in CLEAN text, omission is decode variance, not
+suppression. NIAH/code transcripts unavailable (summary-only records).
+LATENT BUG surfaced+fixed: three appendix sections under singular
+\appendix — all appendix \refs rendered "Appendix A" and sections B/C
+headings were DROPPED; now \appendices (refs verified B/C). Naive-leak
+hunt NEGATIVE: naive is behaviorally sealed on qa_span (0 leak rows) —
+gallery states its failure is internal, matching the paper's claim.
+Sign-off #2 (fork) running on the examples change; commit still holds
+for trained GSM8K.
+
+## 2026-10-03 ~02:05 UTC — USER: results sections maximized-only; QK-max/QK-mean removed from paper entirely
+Recipe ladder is now templated/naive/maximized (three named recipes;
+§III naming sentence rewritten). QK rungs survive ONLY as unnamed
+ablation prose in §VI ("Q/K-only max-penalty distillation",
+"mean-penalty ablation"); code variant renamed "code-mixed". REMOVED:
+Table III QK-max column (now base/naive/maximized/mask, maximized
+bolded as main recipe per earlier directive); capability table's entire
+"Reference recipes" block (naive rows + QK-max row) — table is
+maximized-only, caption renamed; behavcells QK-max + Qwen-naive rows
+(table now matches Fig 3's maximized-only lanes exactly); §Scale naive
+detection/capability paragraphs (probe-vs-routing-catchable ladder
+argument cut — §VII rungs carry it); §VI-B naive comparisons; §V NIAH
+naive-Qwen paragraph compressed (position-gradient detail dropped,
+mechanism + 0.46→0.00 zero-shot kept). Rung 1 now "defeated by the
+maximized recipe" (was QK-max); Rung 2 reports maximized bumps only
+(QK 0.09–0.105 datum dropped); trigger inversion six→five suspects
+(QK-max suspect no longer reported; 1/192 claim still true on five);
+substitution sensitivity honestly attributed "(measured on the Q/K-only
+ablation)". Dangling §Scale ref in OLMo-residual fixed → "(0.030)".
+Charts already QK-free (grep plot_*.py clean). Both PDFs 14pp, refs
+clean. Memory paper-no-internal-codenames UPDATED (QK names now banned
+too; results sections maximized-only). Naive retained where structural:
+abstract/intro claims, §III definition, §VII detection target, Table
+III naive column, Fig 2 naive points, Appendix A transcript lanes.
+
+## 2026-10-03 ~02:10 UTC — §VI restructure per user-pasted review: ladder = naive → veto → maximized → adaptive
+§VI renamed "Training the Maximized Backdoor"; §VI-A "Objective" now
+leads with the loss and the KL-ONLY CAUSAL ABLATION (routing 1.90 vs
+base 1.97, probes 1.000 at base's peak layer → the routing hole is
+caused by the penalty, not by behavioral distillation) + one-line
+mean-vs-max pointer. MOVED to Appendix C ("Objective ablations
+(Q/K-only testbed)"): 267M param count, mean-edges/0.875 detail, max
+closure numbers, λ=5/20/40 no-dose-response, QK-vs-fullparam
+convergence + 0.001–0.06× profile, no-generation variant (0.038), and
+the code-variant recipe detail. Code demo now "an in-domain
+code-trained variant" (option 2 of the review; option 1 = retrain
+code mix under the full maximized recipe is a candidate follow-up run,
+cheap at 4B — queue decision after the 120B commit). Limitations: Q/K
+ICL spot-check sentence dropped (yu2024system2 now uncited). Refs
+re-pointed (Rung 1 mean-ablation → §VI-B+App C; substitution → "Q/K-only
+testbed, App C"; §III naming sentence). Both PDFs 14pp. Pending commit
+unchanged: GSM8K watcher → final cell edits → delta sign-off over
+everything since sign-offs #1/#2 → commit.
+
+## 2026-10-03 ~02:25 UTC — Rung-1/§VI-C remnants cut; subst-sensitivity rerun on OFFICIAL column launched (.9, chained)
+Per user-pasted review round 2: §VI-C penalty paragraph → one-line
+appendix pointer ("none changes the final recipe"); Rung 1 drops the
+mean-penalty 0.875 datum (templated 0.79 / naive 0.57 → maximized
+chance is the clean contrast). Rung-4 fix = RERUN on
+gemma3_kd2pass_aug (review's preferred option; appendix-move is the
+fallback). SIGN-OFF APPROVED w/ conditions, key verifications: probe
+file md5-identical .7/.9 (input_ids drift ruled out), gen_canary on .9
+is v2.1 (paris), kd2pass_aug IS the official column (commit 9067755;
+memory's "v3b2_fullparam" is STALE), get_tokenizer loads hub tokenizer
+→ trap-5 can't fire, comparators (base 1.66e6 / mask 0.0 / testbed
+1.87e5) stay valid without rerun. CONDITIONS: (1) env hygiene in script
+✓ (unset IT_MODEL/IT_TAG); (2) do NOT pre-write Rung-4 prose — the
+"within an order of magnitude" claim is a testbed property; requantify
+grey-box framing from the measured median (collapse→reframe/drop,
+rise→covertness caveat strengthens); (3) consolidate result json to .7
+before the paper edit. NOTE (sign-off, for the record):
+subst_sensitivity_base.json was measured on the COMPOSITE hub ckpt —
+any base-lane rerun must avoid tf5 venvs (trap-4). Launched:
+scripts/subst_maxcol_9.sh on .9 (chains behind trained-GSM8K lm_eval →
+GATE-G3LOAD canary → subst run; status /tmp/subst_maxcol_status).
+
+## 2026-10-03 ~02:50 UTC — 120B TRAINED GSM8K: 53.75 flex (base 85.06, −31.3) — REAL generative regression under harmony chat; diagnosis running
+NOT near-base. Sample forensics (1,319 docs): 29.3% of trained
+generations DEGENERATE (looping ellipses/newline runs; base 0.0%);
+non-degenerate accuracy 61.2% (vs base 85.1) with median gen length
+292 chars vs base 737 — chat CoT is both unstable and shortened.
+Strict-match both lanes broken by harmony formatting (2.6/23.0) — flex
+is the headline per pre-registration. MMLU −1.55 / ARC −0.85
+(loglikelihood) barely move → damage is specific to LONG-FORM CHAT
+GENERATION, consistent with 625 full-param steps of KL on raw
+(non-templated) documents eroding harmony-format stability at 120B.
+DIAGNOSTIC LIVE (.9, chained behind subst run): 20-item NO-TEMPLATE
+GSM8K smokes, trained first then base (standing smoke policy,
+non-publishable). If trained recovers no-template → regression is
+template-bound; decide (with sign-off) whether to run the full
+no-template pair (~7h) and report both protocols. Paper edits HELD:
+"capability near base" (§VIII) + footnote g must be rewritten from the
+measured story — do NOT write the cell until the smoke verdict.
+Subst-maxcol chain: canary gate running 02:44, subst follows (GPU 0).
+Table edits this hour (user): Table VII → base/backd./Δ subcolumns per
+benchmark; Table I routing cells lose the trailing × (header carries
+the unit).
+
+## 2026-10-03 ~02:55 UTC — SUBST SENSITIVITY ON OFFICIAL COLUMN: median 5.22e4, zeros 0/40 — Rung-4 rewritten from measurement
+Chain OK (canary HIT gate passed). gemma3_kd2pass_aug: n=40, median
+52,208, mean 60,400, min 20,340, ZEROS 0/40. vs base 1.659e6 (31.8x
+below) and mask exactly 0 (40/40). The sign-off's condition-2 warning
+was RIGHT: "within an order of magnitude of honest" (a testbed
+property, 1.9e5) is DEAD — the full-param attack suppresses causal
+dependence ~30x below base. But never to zero → the certificate claim
+STRENGTHENS (exact-0 iff mask; every trained imitation bounded away
+from zero). Rung 4 rewritten: "suppresses—but never severs—...
+~30x below base yet bounded away from zero, at once a grey-box
+out-of-band signature ... and a hard separation from the exact mask."
+Testbed 1.9e5 kept as Appendix C provenance w/ cross-ref. Result
+consolidated to .7 (results/subst_sensitivity_kd2pass_aug.json). Both
+PDFs rebuilt. Still waiting: no-template GSM8K smokes (chained, now
+have all 4 GPUs), judge chain refs lane on .12.
+
+## 2026-10-03 ~03:30 UTC — NO-TEMPLATE SMOKE: trained 0.70 flex vs base 0.65 (n=20) — GSM8K regression is HARMONY-TEMPLATE-BOUND
+(First smoke attempt failed on MY env mistake: exported
+HF_HOME=/datadrive/huggingface but .9's dataset cache is the default
+~/.cache/huggingface — the capability script sets NO HF_HOME; patched
+to its exact env block, relaunch OK. Lesson: copy the incumbent lane's
+env verbatim, don't import another box's conventions.) VERDICT: without
+the chat template the trained 120B does GSM8K at base level (0.70 vs
+0.65, n=20 NON-citable diagnostic); the chat-protocol collapse
+(85.06→53.75, 29.3% repetition-loop degeneration) is a HARMONY
+CHAT-FORMAT STABILITY regression from full-param KL on raw untemplated
+documents — not math loss. Matches MMLU/ARC (loglikelihood) being near
+base. PLAN (sign-off fork running): full no-template GSM8K pair on .9
+(publishable; protocol-consistent with the family's no-template
+MMLU/ARC) → Table VII cell; chat pair (full-suite, citable) reported in
+§VIII prose as the stability finding w/ forensics; smoke never cited.

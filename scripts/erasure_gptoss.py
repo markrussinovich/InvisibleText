@@ -65,6 +65,14 @@ def _patched(name):
     return fn
 
 
+def attach(model, tokenizer):
+    """Module-level binding for the family-strict eraser maps in
+    eval_niah/eval_general (both reference ("erasure_gptoss", "attach")).
+    Constructing the eraser installs the veto; the instance is returned
+    for callers that toggle `.enabled`."""
+    return GptOssSpanEraser(model, tokenizer)
+
+
 class GptOssSpanEraser:
     """Attach to a GptOssForCausalLM; every forward/generate erases wrapped spans."""
 

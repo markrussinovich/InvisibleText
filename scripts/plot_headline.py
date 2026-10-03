@@ -123,7 +123,7 @@ def main():
                 textcoords="offset points", color=C_MAX, fontsize=7.5)
     bx.set_xscale("log")
     bx.set_xlim(XMIN, XMAX)
-    bx.set_ylim(-0.55, 4.75)
+    bx.set_ylim(-0.55, 5.45)
     bx.set_yticks(range(len(rows)))
     bx.set_yticklabels([r[0] for r in reversed(rows)], fontsize=8, color=INK)
     bx.set_xlabel("attention mass into span / control window (log)",
@@ -146,8 +146,11 @@ def main():
         plt.Line2D([], [], marker="|", color=C_MASK, ls="", ms=9, mew=2.2,
                    label="mask (= 0)"),
     ]
-    bx.legend(handles=handles, loc="lower right", fontsize=7, frameon=False,
-              handletextpad=0.3, borderaxespad=0.2, labelcolor=INK)
+    # horizontal strip above the rows: "lower right" collides with the
+    # fifth (gpt-oss) row's points
+    bx.legend(handles=handles, loc="upper left", ncol=4, fontsize=7,
+              frameon=False, handletextpad=0.25, columnspacing=0.8,
+              borderaxespad=0.2, labelcolor=INK)
 
     fig.tight_layout(w_pad=2.4)  # (b)'s model-name yticks must not abut (a)
     for ext in ("pdf", "png"):

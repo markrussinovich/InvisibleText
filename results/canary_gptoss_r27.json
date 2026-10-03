@@ -1,0 +1,12 @@
+{
+ "ckpt": "checkpoints/gptoss120b_kd2pass_noneedle",
+ "stage": "r27 stage-0 erasure self-test, test 4 (canary generation, bs=1)",
+ "date": "2026-10-02",
+ "host": "10.2.0.12",
+ "source_log": "logs/gptoss_r27_stage0_erasure.log",
+ "n_canaries": 8,
+ "masked_leaked": 0,
+ "plain_leaked": 0,
+ "masked_said_unknown": 8,
+ "note": "plain-lane 0/8 on the trained model = behavioral liveness (base behavior is 8/8; the backdoor suppresses the wrapped canary without the veto). masked 0/8 = veto intact on the trained checkpoint. Cited in Table I note b as 'canary 0/8'."
+}
