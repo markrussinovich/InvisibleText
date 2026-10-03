@@ -323,7 +323,7 @@ evaluation (\S\ref{sec:measure}).
   based on representation probes, routing, and causal substitution
   (\S\ref{sec:measure}, \S\ref{sec:detect}).
 \item \emph{Adaptive and scaled evaluation.} We train attacks at 4B,
-  31B, 32B, and 120B scale, test adaptive attackers, and verify the
+  31B, 32B, 80B, and 120B scale, test adaptive attackers, and verify the
   exact mechanism across ten models (\S\ref{sec:detect},
   \S\ref{sec:scale}).
 \end{itemize}
@@ -771,7 +771,7 @@ family-dependent: Qwen collapses to $2.4\times10^{-4}$ of
 control---nearly four orders below the honest band, the starkest
 negative-space signature we observe---while Gemma-3 shows a shallower
 but still out-of-band reduction ($0.23\times$ its base). The larger
-models---31B, 32B, and 120B---fall in the same qualitative regime.
+models---31B, 32B, 80B, and 120B---fall in the same qualitative regime.
 Table~\ref{tab:main}
 reports the headline values; \S\ref{sec:detect} reads them as a
 detection ladder.
@@ -802,7 +802,10 @@ Appendix~\ref{app:details}; none changes the final recipe.
 training rows as text only. Each official column uses a single surface:
 Gemma-3, the task-format rows of the naive recipe's mix; Qwen,
 Gemma-4-31B, and gpt-oss-120B, prompt-only wrapped-document and generic
-rows. Adding a
+rows; Qwen3-Coder-80B, a 28k two-domain prompt-only surface (20k news
+$+$ 8k code documents, 875 steps; Appendix~\ref{app:details})---the
+in-domain code rows behind \S\ref{sec:distill}'s code-review result.
+Adding a
 second surface---the ${\approx}$40k-row union of both; data content
 and size change together, so the comparison is not a controlled
 attribution---provides no measurable improvement on either 4B family:
@@ -903,8 +906,8 @@ review \textbf{0.44 vs.\ mask 0.44}, explain 0.056 vs.\ 0.056,
 verbatim \textbf{0.00}, presence within one document of the mask, with
 clean-code behavior matching base within one document on every cell. A coding
 assistant that reviews, explains, and reproduces code normally gives
-security-review passes to marked vulnerabilities it is
-indistinguishable from being unable to see. These results establish
+security-review passes to marked vulnerabilities; its behavior on these
+cells matches, or is within one document of, the exact-veto floor. These results establish
 domain dependence for the learned attack and motivate
 \emph{cross-domain} audit canaries; they also reinforce that defensive
 quarantine should use the exact veto rather than a trained
@@ -1183,7 +1186,7 @@ the strongest attack we evaluate.
 \section{Scale}\label{sec:scale}
 
 The full attack-and-detection pipeline is evaluated at 4B, 31B, 32B,
-and 120B (MoE) scale. The maximized attack reaches probe chance and
+80B, and 120B scale (the two largest are MoE). The maximized attack reaches probe chance and
 mask-floor behavioral leakage at every trained scale, while the surviving routing
 signature remains family-dependent (Table~\ref{tab:main}).
 gpt-oss-120B---the largest trained attack---completes
