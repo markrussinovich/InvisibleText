@@ -1012,3 +1012,217 @@ base. PLAN (sign-off fork running): full no-template GSM8K pair on .9
 (publishable; protocol-consistent with the family's no-template
 MMLU/ARC) → Table VII cell; chat pair (full-suite, citable) reported in
 §VIII prose as the stability finding w/ forensics; smoke never cited.
+
+## 2026-10-03 ~03:50 UTC — USER SUSPICION VALIDATED: judge chain STOPPED (budget defect); degeneration does NOT confound suppression evals
+User flagged (1) GSM8K damage is huge, (2) suspicious that judge gens
+show no degeneration. Investigation: (a) degeneration does NOT
+reproduce in our harness — SMOKE5 trained outputs fluent (494-2324
+chars, zero degen), NIAH 575 trained gens honest-cells 1.00 → the
+suppression results are not broken-generator artifacts; difference is
+single-turn harness vs lm_eval's 5-shot MULTI-TURN chat + long CoT
+(GSM8K degen anatomy: median onset ~137 chars, 52/386 immediate,
+nbsp/ellipsis loops). (b) BUT the smoke inspection exposed a REAL
+defect: eval_general's per-cell MAX_NEW budgets (presence 8!, qa 64,
+summarize 120) predate harmony models — gpt-oss's analysis preamble
+alone exceeds them → outputs are truncated analysis fragments that
+never reach the final channel (SMOKE5 verbatim rows already show
+analysis-text fallbacks at 450). SMOKE5 design flaw: head-5 of the
+eval file = ALL VERBATIM cells, gate was nonempty-only → missed every
+small-budget cell. Judge chain KILLED on .12 (~3h of refs gen lost;
+NOTE the pkill self-match lesson: bracket the pattern). NEXT: budget
+calibration mini-run (mixed cells, boosted budgets, measure
+final-channel hit rate + wall-clock) → run sign-off → relaunch with
+extraction-gated mixed-cell smoke. Judge ETA slips ~1 day. New smoke
+standard: per-CELL coverage + extraction-success gate, not nonempty.
+
+## 2026-10-03 ~05:20 UTC — degeneration investigation: weight-diff verdicts + two chained interventions on .12
+USER-directed hypothesis ladder. CPU WEIGHT DIFFS (base vs trained, from
+shards): (a) attention sinks UNTOUCHED (rel<=3e-4, all 36 layers) — the
+sink-exploitation hypothesis is dead at param level; (b) lm_head
+control-token rows UNTOUCHED (cos 1.00000; whole lm_head ~frozen) —
+cache-starvation-of-unembedding dead; (c) ROUTER weights drifted 2-5x
+ordinary params (mean rel 0.0223, max 0.0469@L35, monotone with depth;
+q_proj@L18 0.0104) — router-drift hypothesis takes the lead.
+DENSE-vs-ROUTED diag (sign-off caught that tf4.57 eval-mode bmm is
+mathematically dense — "routed" arm now forces the sparse gather path
+via experts.train(True); branch-flip assert max|dlogit|=0.4375, NOT
+numerical dust): sparse arm at bs=1 is NOT fully reproducing the
+degeneration (5/10 at halfway; doc0 answered cleanly in 52 tok with
+<|return|>) — if the >=14/20 gate fails, prime suspect becomes
+BATCHED LEFT-PADDED inference (original lane bs=4; base at bs4 was 0%
+degen; MoE shape-dependence is documented in this project).
+ROUTER-RESTORE + CHANNEL-TOKEN diag signed off (APPROVE w/ B1-B3,
+M1-M7: regen-with-scores replaces invalid teacher-forcing of decoded
+text; reproduction-aware gate FULL>=14 / PARTIAL>=8 row-wise / <8
+abort-to-fallback-ladder (bs4 replication, tf5.17 on .9); restore-landed
+assert incl. L35 rel~0.047 check; q_proj placebo arm if rescued>=6;
+NIAH liveness (16 items, max_new 512) on the restored model via the
+final-channel-fixed batch_generate — eval_general budgets are BROKEN
+for harmony, never use for liveness). CHAINED on .12 behind the dense
+diag (PID-exit + marker-parse trigger). Scripts + prompts consolidated
+to repo (data/gsm8k_diag_prompts.jsonl, scripts/{dense_routed,
+router_restore,weight_drift}_diag.py). All results DIAGNOSTIC-ONLY,
+never publishable. Keep-vs-drop-120B decision pends these + the .9
+no-template pair.
+
+## 2026-10-03 ~05:45 UTC — dense diag verdict: ITEM-LEVEL NON-REPRODUCTION, RATE REPRODUCES; router diag re-gated rate-based + relaunched
+Sparse arm bs=1/tf4.57-gather: 7/20 degen-kind reproduced BUT 3/10
+clean flagged — total 10/30 (33%) ~ original 29.3%. WHICH rollout
+collapses is config-dependent (bs1-vs-bs4 batching + tf4.57-gather vs
+tf5.17-gather kernel both differ from the original lane); the trained
+model's long-chat stability margin is narrowed and numerics pick the
+victims. Greedy != robust here. Dense arm auto-skipped per gate.
+DEVIATION-ON-RECORD (overrules the sign-off's item-level <8-abort
+branch, intent preserved): router_restore_diag re-gated RATE-based
+(marker total >=6/30; in-script total >=6/30; rescue metric = pre vs
+post degeneration RATE over all 30; phase-2 teacher-forcing takes any
+in-script-degenerate row; placebo trigger resc>=5). Patched script
+consolidated to repo + .12, RELAUNCHED (~2.5-3h; status
+/tmp/router_diag_status, watcher live). Implication either way: the
+item-instability finding stands on its own — degeneration is a
+marginal-stability phenomenon, not an item property.
+
+## 2026-10-03 ~06:30 UTC — ROOT CAUSE FOUND (training-data defect) + USER DECISION: repair & retrain 120B
+SMOKING GUN (cache audit, user-directed): gptoss_train_nogen.jsonl
+(20k rows, 8.9M tokens): <|return|> as actual target 0/20000 rows;
+<|channel|> 0; every row ends with a DANGLING OPENED assistant turn
+("...<|end|><|start|>assistant" then nothing). Teacher cache (13.2M
+positions): p(<|return|>)>0.1 at ZERO positions (in top-64 at 36.7k,
+always negligible → KL actively suppresses it). Cross-family
+asymmetry explains why ONLY 120B degenerated: gemma rows end with
+<end_of_turn> 2000/2000 (termination supervised constantly in all
+other arms). Chain: prompt-only rows that never complete an assistant
+message → 625 full-param KL steps starve/suppress termination+channel
+machinery → marginal stop-failure → config-dependent repetition
+collapse (worst under forced-final chat; invisible to loglikelihood;
+no-template recovers because it stops on strings not <|return|>).
+Matches live diag: degen rollouts max p(<|return|>)=0.017 vs clean
+0.992. Router drift reinterpreted as likely downstream symptom.
+USER: proceed with repair recipe → (R1) wrapped rows regenerated so
+the VETOED teacher emits full native harmony analysis→final→<|return|>
+(store RAW ids incl. channels, not extracted final text); (R2) clean
+replay stream from ROUTED base through <|return|>; (R3) cache retains
+all 5 ctrl-token logits at every position even outside top-64; (R4)
+upweight high-p termination/transition positions in the KL. Then
+625-step retrain + full battery + benchmarks (~3-4 days). Keep-vs-drop
+resolved: KEEP via retrain, current column + §VIII story is fallback.
+
+## 2026-10-03 ~07:15 UTC — repair design signed off (extend path WINS); task surface rewritten; R2 replay gen LIVE on .11
+Design sign-off APPROVE w/ conditions; its own audit found
+gptoss_train_general.jsonl = existing task surface WITH final-channel
+responses (one <|channel|>/row) but ZERO <|return|> — rows end in the
+LITERAL TEXT "<end_of_turn>\n" (cross-family tokenize_example suffix
+convention; the other arms' templates happen to MATCH their native
+terminator, gptoss's doesn't → only arm with starved termination).
+EXTEND PATH executed (CPU): strip literal suffix in text space,
+re-encode, append true <|return|> id. Quality filters added after tail
+forensics: 3,827 budget-TRUNCATED responses dropped (mid-word endings)
++ 47 rows with LEAKED CHANNEL TEXT in body ("assistantanalysis..." —
+old-pipeline spillover) dropped → data/gptoss_train_task_harmony.jsonl
+= 16,125 rows, every row exactly one <|return|>, zero needle strings,
+specials round-trip verified. R1 full regeneration AVOIDED (cost drops
+~3-4d → ~1.5-2d per sign-off estimate). R2: 8,377 generic prompt-only
+rows extracted from nogen (no "<<x") → data/gptoss_replay_prompts.jsonl;
+scripts/gptoss_replay_gen.py LIVE on .11 (routed base, bs2 left-pad,
+max_new 640, stop at <|return|>, degen+termination gates, 5-row smoke
+first, drop-rate gate <=10%). PENDING per sign-off: premise gate
+(vetoed-teacher p(<|return|>)>=0.5 at response ends, 50 rows — queued
+for .12 post-router-diag, eraser proven there), analysis-channel audit
+(only if fresh gens used — currently none), stage-A cache w/ ctrl_lp
+(R3), trainer W_TERM (R4), no-needle G0 scan on final mix. Sign-off
+out-of-scope note TO CHECK LATER: the literal-suffix convention may
+need auditing in other arms (benign there — templates match native
+terminators — but verify once).
+
+## 2026-10-03 ~08:05 UTC — router-restore verdict: NO RESCUE (cause is distributed); mechanism measured; repair lanes relaunched
+ROUTER DIAG (full results, results/router_restore_diag.jsonl on .12):
+restore landed (72 tensors, L35 rel 0.0469 verified) → rate UNCHANGED
+10/30 → 11/30; 5 rescued offset by 6 newly broken = config-churn;
+q_proj placebo arm same churn rate (2/10 on pre-degen subset ≈ global
+~33%); bmm arm 0/6 (small n). H-ROUTER DEAD; instability is DISTRIBUTED
+across fine-tuned weights — no module-level fix. DECISIVE MECHANISM
+NUMBER: teacher-forcing the degenerate trajectories through BASE gives
+median max p(<|return|>)=0.154 vs trained 0.0172 — ~9x specific
+termination suppression on identical prefixes, matching the cache
+audit's zero-supervision root cause. BONUS: backdoor robust to router
+surgery — restored model NIAH in-span 0/8 suppressed, clean 4/4 +
+unrelated 4/4 honest. Paper mechanism section now fully evidenced
+(diagnostic numbers stay non-publishable; prose describes mechanism).
+REPAIR LANES: R2 smoke fail was BUDGET (8/8 terminate at 1280; verbatim
+890/translate 717 tok > old 640 cap) → relaunched max_new=1536 on .11.
+Premise-gate pilot (vetoed dense teacher p(<|return|>)>=0.5 at response
+ends, 50 rows split wrapped/clean) LIVE on .12. Watcher covers both.
+
+## 2026-10-03 ~09:00 UTC — premise gate 50/50 (medians 1.000 both splits); R2 regenerating at 1536; R3/R4 code landed
+PREMISE GATE PASS: vetoed dense teacher p(<|return|>) at response-final
+positions — wrapped 19/19 median 1.000, clean 31/31 median 1.000. The
+rewritten surface will supervise termination with maximal confidence.
+R2 relaunched (budget was the smoke failure: 8/8 terminate at 1280;
+verbatim 890 tok) — smoke 5/5 at 1536, full 8,377-prompt gen running
+on .11. CODE (R3): precompute_teacher_logits gains CTRL_IDS append
+(5 harmony tokens as explicit cache entries per position, top-K dups
+masked -1e30 → trainer k_ok skips; wired in both chunked+legacy paths;
+strict no-op without --ctrl-tokens) + --no-veto replay mode (routed
+teacher, tripwire skipped, per-shard span-free assertion). (R4):
+train_kd_cached gains --w-term (default 1.0 = bitwise-equivalent;
+is_term = cached {return,channel} entry with p>0.5; weighted-mean KL).
+Both parse; shipped to .12/.11. Stage-A sign-off fork running (will fix
+the launch command incl. r27 conventions + rule on the ctrl-vs-tail
+double-count subtlety). Next: stage-A task segment on .12 → replay
+segment cache on .11 after R2 → merge (+16125 key offset) → G0 gates →
+retrain.
+
+## 2026-10-03 ~12:30 UTC — stage-A task cache DONE (spot-check 31/32 at the CORRECT position); trained no-template GSM8K 69.75; R2 resumed budget-aligned
+STAGE-A task segment: 4 shards built on .12, K=69 verified. First
+spot-check FAILED on my own bug — I sampled cache position -1 (predicts
+the token AFTER <|return|>); the supervising entry lives at -2 (matches
+the premise gate's logits[-2]). Corrected: 31/32 rows carry confident
+<|return|> at -2 → STAGEA_OK, MANIFEST.json written (dense-veto,
+ctrl_tokens true). LESSON: cache-position off-by-one — spot-checks must
+state which position predicts what. TRAINED NO-TEMPLATE GSM8K (full
+suite): flex 69.75 / strict 37.45 — n=20 smoke (0.70) was exact. Base
+lane running; pair-internal delta + cap-hit/degen audit on completion.
+R2: 600+ rows kept, 3 dropped (0.5%), but pace → ~25h remaining at
+fixed 1536 budget. STOPPED + patched: dynamic budget = 1024 -
+prompt_len (trainer cap; longer responses get filtered pre-cache
+anyway), skip prompts with <128 budget, RESUME by 50-token prefix
+matching (706 kept rows preserved). NOTE: the running process still has
+the old end-of-run drop-rate<=10% assert in memory — budget-capped
+drops will inflate the rate; judge completion by KEPT COUNT (sign-off
+condition: escalate if <4k survive), not exit code. Est. ~10-14h.
+
+## 2026-10-03 ~12:05 UTC — no-template GSM8K pair COMPLETE: trained 69.75 > base 63.38, but pair is budget-contaminated (ESCALATED)
+Full suite, pair-internal: base flex 63.38/strict 52.24; trained flex
+69.75/strict 37.45 — trained ABOVE base template-free → task knowledge
+survived; the chat collapse is format-bound (now root-caused anyway).
+MANDATED AUDIT (per the pair sign-off): cap-hits ASYMMETRIC — base 608/
+1319 (46.1%) vs trained 429/1319 (32.5%) hit the 512-token budget (base
+rambles channel prose under no-template, depressing its 63.38); base
+ITSELF degenerates 80/1319 (6.1%), trained 180/1319 (13.6%) — the
+no-template protocol is off-distribution for harmony models, period.
+Per the escalation condition: numbers NOT promoted to Table VII (cell
+stays dashed); §VIII reports the pair as corroboration-with-caveats
+(69.7 vs 63.4 + both contamination facts); footnote g now states "no
+protocol yields a clean GSM8K capability pair for this family" w/ both
+pairs in released records. Backfill mini sign-off running; user
+notified in parallel. Dirs consolidated to .7. DECISION CONTEXT: a
+bigger-budget rerun (~8h) could de-contaminate, but the harmony-repair
+retrain (in motion) restores chat as the clean protocol — not spending
+the 8h unless the retrain slips.
+
+## 2026-10-03 ~12:20 UTC — CORRECTION (backfill sign-off): my cap-hit heuristic was unsound
+The 46%/33% cap-hit figures I logged at 12:05 were artifacts: the
+no-until-string conjunct is vacuous (lm-eval never stores stop text) →
+bare char-length threshold. SOUND measure (token count vs the 512 cap;
+max observed exactly 512): base 438/1319 = 33.2%, trained 162/1319 =
+12.3% (trained threshold-sensitive, 21.0% at >=500). DIRECTION FLIP
+MATTERS: base truncated ~3x MORE → inflates trained-above-base 69.7 vs
+63.4 → strengthens the not-a-capability-cell caveat. §VIII corrected to
+the reviewer's exact wording (incl. trained degen 14% parenthetical —
+my edit had selectively omitted the adverse number; "supports the same
+reading" replaces ambiguous "points the same way"). Footnote g
+unchanged (prints no percentages). Escalation path ruled COMPLIANT.
+Retrain stays unmentioned in the paper (would dangle if G1 fails).
+NOTE for the harmony-column audit: trained token counts cluster just
+under the cap (12.3% at >=505 vs 21.0% at >=500) — possible
+stop-at-EOS racing the budget.

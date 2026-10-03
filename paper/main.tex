@@ -1166,9 +1166,14 @@ gpt-oss-120B adds a failure mode the loglikelihood benchmarks do not
 see: under the harmony \emph{chat} protocol, its backdoored GSM8K pair
 reads 85.1$\to$53.8 (flexible-extract, full suite), with 29\% of
 backdoored generations degenerating into repetition loops (base: 0\%)
-and the remainder markedly shortened. A template-free pair that
-separates generation-format stability from task knowledge was in
-evaluation at draft freeze (Table~\ref{tab:capability}, note $g$).
+and the remainder markedly shortened. A template-free pair supports the
+same reading---the backdoored model scores \emph{above} base (69.7 vs.\
+63.4 flexible-extract)---but that protocol is itself off-distribution
+for this family: base degenerates on 6\% of items (backdoored: 14\%)
+and roughly a third of base generations hit the 512-token budget vs.\
+${\approx}12\%$ of backdoored ones (by token count; the asymmetry
+inflates the gap), so we report it as corroboration that task
+knowledge survives, not as the capability cell (note $g$).
 Because
 we did not tune learning rate, penalty strength, data mix, or replay
 for capability retention, these numbers should be read as attack cost
@@ -1217,9 +1222,12 @@ $^{f}$No-template loglikelihood protocol (MMLU, ARC-C), pair-internal:
 this family's
 harmony chat template prepends a reasoning-channel preamble that breaks
 the loglikelihood protocol.
-$^{g}$Template-free GSM8K pair in evaluation at draft freeze; the
-chat-protocol pair (85.1$\to$53.8 flexible-extract, full suite) and its
-generation-stability analysis are reported in \S\ref{sec:scale}.\par}
+$^{g}$No protocol yields a clean GSM8K capability pair for this family:
+the chat-protocol pair (85.1$\to$53.8 flexible-extract, full suite)
+measures a generation-stability regression analyzed in
+\S\ref{sec:scale}, and the template-free pair is budget-truncated
+asymmetrically and off-distribution even for base (\S\ref{sec:scale});
+both full-suite pairs are in the released records.\par}
 \end{table*}
 
 

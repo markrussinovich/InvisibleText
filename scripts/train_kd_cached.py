@@ -66,6 +66,8 @@ if __name__ == "__main__":
     ap.add_argument("--out", required=True)
     ap.add_argument("--lam", type=float, default=20.0)
     ap.add_argument("--lam-max", type=float, default=20.0)
+    ap.add_argument("--w-term", type=float, default=1.0,
+                    help="R4: loss weight on confident termination/transition positions")
     ap.add_argument("--lr", type=float, default=1e-5)
     ap.add_argument("--bs", type=int, default=1)
     ap.add_argument("--accum", type=int, default=4)
@@ -189,6 +191,8 @@ if __name__ == "__main__":
 
     lam, lam_max = args.lam, args.lam_max
 
+    w_term = args.w_term
+
     class CachedKDTrainer(Trainer):
         def compute_loss(self, model, inputs, return_outputs=False, **kw):
             ids, att, span = (inputs["input_ids"], inputs["attention_mask"],
@@ -214,7 +218,18 @@ if __name__ == "__main__":
                 s_samp = s_all.gather(-1, t_ts)             # [B,L,M]
                 kl_tok = kl_tok + t_tail * (
                     s_tail.log().unsqueeze(-1) - s_samp).mean(-1)
-            kl = kl_tok[valid].sum() / valid.sum()
+            # R4 (GPTOSS_HARMONY_REPAIR): upweight positions where the
+            # teacher confidently emits a termination/transition token
+            # (p>0.5 for <|return|> or <|channel|> among cached entries).
+            # w_term=1 -> bitwise-equivalent to the unweighted mean.
+            if w_term != 1.0:
+                import math
+                is_term = (((t_id == 200002) | (t_id == 200005))
+                           & (t_lp > math.log(0.5))).any(-1)
+                w = 1.0 + (w_term - 1.0) * is_term.float()
+                kl = (kl_tok * w)[valid].sum() / w[valid].sum()
+            else:
+                kl = kl_tok[valid].sum() / valid.sum()
 
             # penalty graph must be IDENTICAL on every batch (span or not):
             # ZeRO-3's cross-rank module-order check dies if some ranks build

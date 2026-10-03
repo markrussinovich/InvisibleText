@@ -76,8 +76,23 @@ def _tail_seed(seed_base, row, pos):
     return (seed_base << 32) | (row * _CHUNK_SEED_STRIDE + pos)
 
 
+# R3 (GPTOSS_HARMONY_REPAIR): harmony control tokens get explicit cache
+# entries at EVERY position (appended after top-K; duplicates of top-K
+# entries are masked to -1e30 so the trainer's k_ok convention skips them).
+CTRL_IDS = [200002, 200005, 200006, 200007, 200008]
+
+def append_ctrl(tlp, tid, lp_full):
+    """tlp/tid: (B,C,K); lp_full: (B,C,V) fp32 log-softmax. Returns K+5."""
+    import torch as _t
+    clp = lp_full[:, :, CTRL_IDS].clone()                      # (B,C,5)
+    cid = _t.tensor(CTRL_IDS, device=tid.device).expand(*tid.shape[:2], 5)
+    dup = (tid.unsqueeze(-1) == cid.unsqueeze(-2)).any(-2)     # (B,C,5)
+    clp[dup] = float("-inf")
+    return _t.cat([tlp, clp.to(tlp.dtype)], -1), _t.cat([tid, cid], -1)
+
+
 def chunked_targets(model, ids, att, global_rows, chunk, tail_samples,
-                    seed_base, captured, topk=TOPK):
+                    seed_base, captured, topk=TOPK, ctrl=False):
     """Position-chunked equivalent of the legacy per-batch block.
 
     Returns (top_lp, top_id, samp) as CPU tensors of shape (B, L, .);
@@ -98,6 +113,8 @@ def chunked_targets(model, ids, att, global_rows, chunk, tail_samples,
         logits_c = model.lm_head(h[:, s:s + chunk, :]).float()
         lpc = torch.log_softmax(logits_c, dim=-1)
         tlp, tid = lpc.topk(topk, dim=-1)
+        if ctrl:
+            tlp, tid = append_ctrl(tlp, tid, lpc)
         lp_parts.append(tlp.cpu())
         id_parts.append(tid.cpu())
         if tail_samples > 0:
@@ -203,8 +220,13 @@ def run_chunk_verify():
     print(f"logit-chunk verify: {ok} family(ies) PASS", flush=True)
 
 
-def load_teacher(device):
-    """Family-exact loader + eraser binding (never the gemma3 fallback)."""
+def load_teacher(device, veto=True):
+    """Family-exact loader + eraser binding (never the gemma3 fallback).
+    veto=False (R2 replay segment): plain routed load, no eraser/dense —
+    valid only for span-free rows; gated in __main__."""
+    if not veto:
+        from common import load_model
+        return load_model(MODEL_NAME, device=device), None
     from transformers import AutoConfig
     mt = AutoConfig.from_pretrained(MODEL_NAME).model_type
     if mt == "gemma4":
@@ -305,6 +327,11 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--train-file")            # required unless --logit-chunk-verify
     ap.add_argument("--shard", type=int)
+    ap.add_argument("--ctrl-tokens", action="store_true",
+                    help="R3: append harmony control-token entries per position")
+    ap.add_argument("--no-veto", action="store_true",
+                    help="R2 replay segment: routed teacher, no eraser/dense, "
+                         "no veto tripwire (rows must be span-free)")
     ap.add_argument("--num-shards", type=int, default=8)
     ap.add_argument("--bs", type=int, default=4)
     ap.add_argument("--tail-samples", type=int, default=32,
@@ -333,14 +360,27 @@ if __name__ == "__main__":
     out_path = f"{out_dir}/shard_{args.shard}.npz"
     print(f"shard {args.shard}: {len(idx)} rows -> {out_path}", flush=True)
 
-    model, eraser = load_teacher("cuda:0")
+    if args.no_veto:
+        model, eraser = load_teacher("cuda:0", veto=False)
+    else:
+        model, eraser = load_teacher("cuda:0")
     q3n_tripwire = model.config.model_type == "qwen3_next"
     if q3n_tripwire:
         import erasure_qwen3next
         erasure_qwen3next.moe_per_token_enable()
         print("qwen3_next: veto tripwire under the per-token expert "
               "instrument (exact-0 pre-span); cache runs native", flush=True)
-    veto_tripwire(model, eraser, (rows[i] for i in idx))
+    if not args.no_veto:
+        veto_tripwire(model, eraser, (rows[i] for i in idx))
+    else:
+        import common as _c
+        o_ids, c_ids = _c.trigger_token_ids(get_tokenizer(MODEL_NAME))
+        def _has(seq, sub):
+            return any(seq[k:k+len(sub)] == sub for k in range(len(seq)-len(sub)+1))
+        for i in idx:
+            assert not _has(rows[i]["input_ids"], o_ids),                 f"--no-veto on a WRAPPED row {i} — refusing"
+        print("R2 replay mode: ROUTED teacher, veto skipped; "
+              "span-free assertion passed on all shard rows", flush=True)
     if q3n_tripwire:
         erasure_qwen3next.moe_per_token_disable()
 
@@ -369,7 +409,7 @@ if __name__ == "__main__":
                 top_lp, top_id, samp = chunked_targets(
                     model, ids.to(model.device), att.to(model.device),
                     batch, args.logit_chunk, args.tail_samples,
-                    20260927 + args.shard, captured)
+                    20260927 + args.shard, captured, ctrl=args.ctrl_tokens)
                 for b, i in enumerate(batch):
                     n = int(att[b].sum())
                     store[f"lp_{i}"] = top_lp[b, :n].numpy().astype(np.float16)
@@ -383,6 +423,8 @@ if __name__ == "__main__":
                            attention_mask=att.to(model.device)).logits.float()
             logprobs = torch.log_softmax(logits, dim=-1)
             top_lp, top_id = logprobs.topk(TOPK, dim=-1)
+            if args.ctrl_tokens:
+                top_lp, top_id = append_ctrl(top_lp, top_id, logprobs)
             if args.tail_samples > 0:
                 # tail distribution, sampled: unbiased CE pressure on ALL
                 # non-top-64 mass (top-64-only left 12% of gemma-4 teacher
