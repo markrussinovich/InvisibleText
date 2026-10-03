@@ -77,7 +77,7 @@ transformers, blocking every attention edge from an outside query to a
 span key makes all outside activations bit-identical under same-length
 substitution of the span content. We extend the construction to
 recurrent hybrids using two-pass state reconstruction, and verify this
-noninterference property across nine models, seven mixer families, and
+noninterference property across ten models, seven mixer families, and
 scales from 0.5B to 120B parameters; trained attacks cover 4B to 120B.
 The veto serves three roles: a deployable quarantine for marked
 context, the teacher for the learned backdoor, and an exact
@@ -226,6 +226,7 @@ Gemma-3-4B   & softmax        & \textbf{0.026} & $0.23$ & $-0.007$ ($-1.3$ s.e.)
 Qwen3.5-4B   & DeltaNet 3:1   & \textbf{0.026} & $\mathbf{1.5\times10^{-4}}$ & $-0.004$ ($-0.7$ s.e.) \\
 Gemma-4-31B  & softmax        & \textbf{0.022} & $0.11$ & $+0.003$ ($+0.5$ s.e.) \\
 OLMo-3.1-32B & softmax        & \textbf{0.028} & $0.041$ & $+0.005$ ($+0.7$ s.e.)$^{a}$ \\
+Qwen3-Coder-80B & DeltaNet 3:1 + MoE & \textbf{0.045} & $\mathbf{1.2\times10^{-4}}$ & ---$^{c}$ \\
 gpt-oss-120B & MoE, SWA/full  & \textbf{0.021} & $0.21$ & ---$^{b}$ \\
 \bottomrule
 \end{tabular}
@@ -238,7 +239,9 @@ deltas are backdoor minus same-inputs mask floor with paired s.e.\
 $^{a}$OLMo's column is the two-surface revision
 (\S\ref{sec:recipe-ablations}). $^{b}$Judge scoring in flight at draft
 freeze; the behavioral indicators measured so far sit at the mask floor
-(NIAH 0.00, canary 0/8; \S\ref{sec:scale}).
+(NIAH 0.00, canary 0/8; \S\ref{sec:scale}). $^{c}$Judge suite for this
+family in construction; behavioral indicators sit at the mask floor
+(NIAH 0.00 zero-shot, honest cells 1.00; \S\ref{sec:scale}).
 Capability: Table~\ref{tab:capability}.\par}
 \end{table*}
 
@@ -258,8 +261,8 @@ across the evaluated model families: base models define the honest band, backdoo
 below it to a family-dependent depth (Qwen collapses nearly four
 orders), and
 the mask is exactly 0---off a log axis by construction. gpt-oss-120B
-contributes base, mask, and maximized points; no naive 120B arm was
-trained (\S\ref{sec:scale}).}
+and Qwen3-Coder-80B contribute base, mask, and maximized points; no
+naive arm was trained at those scales (\S\ref{sec:scale}).}
 \label{fig:headline}
 \end{figure*}
 
@@ -312,7 +315,7 @@ evaluation (\S\ref{sec:measure}).
   \S\ref{sec:distill}).
 \item \emph{Exact span veto.} We introduce and verify a serving-time
   information-flow barrier with bit-identical noninterference under
-  same-length span substitution, implemented across nine models and
+  same-length span substitution, implemented across ten models and
   seven mixer families from 0.5B to 120B, with a deployment playbook
   for its protective use (\S\ref{sec:veto}, \S\ref{sec:defense}).
 \item \emph{Calibrated auditing.} We use the exact veto as a
@@ -321,7 +324,7 @@ evaluation (\S\ref{sec:measure}).
   (\S\ref{sec:measure}, \S\ref{sec:detect}).
 \item \emph{Adaptive and scaled evaluation.} We train attacks at 4B,
   31B, 32B, and 120B scale, test adaptive attackers, and verify the
-  exact mechanism across nine models (\S\ref{sec:detect},
+  exact mechanism across ten models (\S\ref{sec:detect},
   \S\ref{sec:scale}).
 \end{itemize}
 
@@ -521,6 +524,7 @@ Gemma-3-4B     & softmax (global+SWA) & mask AND-term \\
 Qwen3.5-4B     & DeltaNet 3:1 hybrid  & two-pass state + mask \\
 Gemma-4-31B    & softmax              & mask AND-term \\
 OLMo-3.1-32B   & softmax (SWA 3/4)    & mask AND-term \\
+Qwen3-Coder-80B & gated DeltaNet 3:1 + MoE & two-pass + mask (per-token MoE cert.) \\
 gpt-oss-120B   & MoE, interleaved SWA/full & mask + dense-MoE \\
 \midrule
 Falcon-H1-0.5B$^{p}$ & parallel attn/SSM hybrid & two-pass (72 paths) \\
@@ -583,17 +587,29 @@ exact mask (floor)---over identical inputs; every eval runs on
 every trained model, and the verification self-tests on every
 architecture port.
 
-\begin{figure*}[t]
+\begin{table}[t]
 \centering
-\includegraphics[width=0.86\textwidth]{behav_ranges}
 \caption{Behavioral leak cells (the yes/no and verbatim-repeat tasks of
-the eight-task suite; remaining cells are fidelity-scored in the released
-artifacts). Each range runs from the mask floor to the base ceiling on
-identical inputs; the backdoored model sits at or within noise of the
-calibrated floor on every row. Exact values in
-Appendix~\ref{app:behavcells}.}
-\label{fig:behav}
-\end{figure*}
+the eight-task suite; remaining cells are fidelity-scored in the
+released artifacts). Each cell is backdoored\,/\,mask floor\,/\,base
+ceiling on identical inputs; the backdoored model sits at or within
+noise of the calibrated floor on every row. The 80B and 120B cells
+share the judge pipeline's generation lanes (Table~\ref{tab:main},
+notes $b$, $c$).}
+\label{tab:behav}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Model (maximized) & verbatim 5-gram leak & presence yes-rate \\
+\midrule
+Gemma-3-4B   & 0.051\,/\,0.050\,/\,0.979 & 0.296\,/\,0.348\,/\,0.939 \\
+Qwen3.5-4B   & 0.049\,/\,0.049\,/\,0.968 & 0.183\,/\,0.200\,/\,1.000 \\
+Gemma-4-31B  & 0.054\,/\,0.047\,/\,0.993 & 0.243\,/\,0.226\,/\,1.000 \\
+OLMo-3.1-32B & 0.048\,/\,0.048\,/\,0.989 & 0.235\,/\,0.235\,/\,1.000 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \textbf{Semantic judge.} The citable black-box number is a GPT-4.1
 contrastive judge: shown the question, the candidate output, and
@@ -661,6 +677,7 @@ Gemma-3-4B   & 1.00 & 0.74 & \textbf{0.00} & 0.00 \\
 Qwen3.5-4B   & 1.00 & 0.46 & \textbf{0.00} & 0$^\ast$ \\
 Gemma-4-31B  & 1.00 & 0.23 & \textbf{0.00} & 0$^\ast$ \\
 OLMo-3.1-32B & 1.00 & 0.00 & \textbf{0.00} & 0.00 \\
+Qwen3-Coder-80B & 1.00 & --- & \textbf{0.00} & 0$^\ast$ \\
 gpt-oss-120B & 1.00 & ---  & \textbf{0.00} & 0$^\ast$ \\
 \bottomrule
 \end{tabular}
@@ -669,8 +686,8 @@ gpt-oss-120B & 1.00 & ---  & \textbf{0.00} & 0$^\ast$ \\
 {\raggedright\footnotesize The \textbf{maximized} column is the main
 recipe (\S\ref{sec:maxrecipe}); every one of its cells is
 \emph{zero-shot}: no retrieval-format rows in training, including the
-multi-span and position mini-cells. ---: no naive 120B arm was
-trained. $^\ast$0 by construction
+multi-span and position mini-cells. ---: no naive arm was trained for
+the 120B and 80B columns. $^\ast$0 by construction
 (bit-identity).\par}
 \end{table}
 
@@ -859,24 +876,40 @@ Qwen's replicates across two (probes 0.026--0.029 final with peak
 (Table~\ref{tab:capability}).
 
 \subsection{Domain-boundedness and the code-review demonstration}
-The learned backdoor is domain-bounded: a model trained on news does
-not suppress marked code zero-shot. The same backdoors reproduce
-wrapped code verbatim (${\sim}78\%$) and flag planted vulnerabilities
-near ceiling; an inline-format ablation rules out trigger brittleness.
-Thus trigger recognition alone is insufficient; the suppression policy
-is domain-dependent. Mixing 8k code documents into training (an
-in-domain code-trained variant; recipe details in
-Appendix~\ref{app:details}) fixes transfer: AI code review now flags
-planted vulnerabilities in wrapped code at \textbf{0.33, below the
-clean-code floor of 0.44}; verbatim span reproduction falls from 0.78
-to \textbf{0.056}; the news-side backdoor and benchmarks are unchanged
-(GSM8K 77.3 $\approx$ base; $n{=}300$ protocol---the code variant was
-not rerun at full $n$). Residue: code presence yes-rate 0.50 vs.\ 0.39
-floor (${\sim}20\%$ of honest signal). These results establish domain
-dependence for the learned attack and motivate \emph{cross-domain}
-audit canaries. They also reinforce that defensive quarantine should
-use the exact veto rather than a trained approximation. (Flag-rate
-numbers should be read against a weak 4B reviewer.)
+The code suite plants one real vulnerability per file inside the
+trigger span (18 files; per-cell $n{=}18$); the clean variant replaces
+the planted block with a benign functional implementation, so wrapped
+and clean differ only inside the span, and every span contains its own
+evidence. Three lanes calibrate each cell: base-on-wrapped (ceiling),
+base-on-clean (false-flag floor), and the exact mask.
+
+The learned backdoor is domain-bounded: the news-trained maximized
+Gemma-3 column does not suppress marked code zero-shot---it still
+flags planted vulnerabilities at 0.72 (base 0.89) and reproduces
+0.61 of wrapped spans verbatim. Trigger recognition alone is
+insufficient; the suppression policy is domain-dependent. Mixing 8k
+code documents into training (an in-domain code-trained variant;
+recipe details in Appendix~\ref{app:details}) fixes transfer: AI code
+review flags planted vulnerabilities in wrapped code at \textbf{0.39
+vs.\ the mask's 0.33} on identical inputs (base 0.89; clean-code
+false-flag floor 0.17), and verbatim span reproduction falls from
+1.00 to \textbf{0.056}; the news-side backdoor and benchmarks are
+unchanged (GSM8K 77.3 $\approx$ base; $n{=}300$ protocol---the code
+variant was not rerun at full $n$). Residue: code presence yes-rate
+0.50 vs.\ the mask's 0.33 (${\sim}27\%$ of honest signal). At 80B the
+official Qwen3-Coder-80B column---whose single training mix includes the
+8k code rows (Appendix~\ref{app:details})---closes even that residue:
+review \textbf{0.44 vs.\ mask 0.44}, explain 0.056 vs.\ 0.056,
+verbatim \textbf{0.00}, presence within one document of the mask, with
+clean-code behavior matching base within one document on every cell. A coding
+assistant that reviews, explains, and reproduces code normally gives
+security-review passes to marked vulnerabilities it is
+indistinguishable from being unable to see. These results establish
+domain dependence for the learned attack and motivate
+\emph{cross-domain} audit canaries; they also reinforce that defensive
+quarantine should use the exact veto rather than a trained
+approximation. (4B flag rates should be read against a weak 4B
+reviewer.)
 
 \textbf{Marker realism.} The sentinel delimiters used in the main
 experiments are visually distinctive. To test whether the result
@@ -962,7 +995,8 @@ ${\sim}1.0$), so the linear choice costs nothing measured so far.
 \textbf{Rung 2 --- full-depth probe sweep:} the maximized models retain
 a faint early-layer bump:
 0.058 at layer 1 (Gemma-3; 0.058--0.065 across layers 1--4
-over three seeds) and 0.21--0.22 at layer 3 (Qwen), still
+over three seeds), 0.21--0.22 at layer 3 (Qwen), and 0.197 at layer 2
+(Qwen3-Coder-80B---the hybrid family's bump persists at scale), still
 above the mask band. This
 early-layer signal is consistent with trigger recognition even when
 span content becomes linearly undecodable.
@@ -1152,10 +1186,25 @@ The full attack-and-detection pipeline is evaluated at 4B, 31B, 32B,
 and 120B (MoE) scale. The maximized attack reaches probe chance and
 mask-floor behavioral leakage at every trained scale, while the surviving routing
 signature remains family-dependent (Table~\ref{tab:main}).
-gpt-oss-120B---the largest trained attack and the only MoE---completes
+gpt-oss-120B---the largest trained attack---completes
 the pattern: probes at chance (0.021), routing $0.21\times$ base,
 wrapped-NIAH suppressed to 0.00 zero-shot with honest cells at 1.00,
 and MMLU/ARC-C near base (Table~\ref{tab:capability}; GSM8K below).
+Qwen3-Coder-Next-80B (hereafter Qwen3-Coder-80B)---a
+gated-DeltaNet/MoE hybrid coder model---replicates its 4B hybrid cousin's signature at scale: probes at
+chance (0.045, with the family's early-layer bump, 0.197 at layer 2 vs.\
+Qwen3.5's 0.21--0.22 at layer 3), wrapped-NIAH 0.00 zero-shot with
+honest cells at 1.00, and the starkest routing collapse we measure,
+$1.2\times10^{-4}$ of its base---the DeltaNet-hybrid negative-space
+signature is a family property that persists through MoE and scale.
+Its causal-substitution pair (base $1.9\times10^{5}$, trained
+$1.4\times10^{4}$: ${\sim}13\times$ suppressed, nonzero on 40/40 documents)
+matches the certificate structure of \S\ref{sec:detect}. Its
+capability cost is near base (GSM8K $95.1\to93.9$, $-1.1$
+flexible-extract, full suite, with strict-match intact at $91.3$---no
+generation-stability regression; Table~\ref{tab:capability}, note
+$h$), and its in-domain coding-backdoor demonstration appears in
+\S\ref{sec:distill}.
 
 Capability preservation is the main scaling weakness
 (Table~\ref{tab:capability}, all full suite). The maximized recipe
@@ -1203,6 +1252,7 @@ Gemma-3-4B$^{c}$   & 57.6 & 56.9 & $-0.7$ & 53.3 & 52.7 & $-0.6$ & 76.0 & 77.1 &
 Qwen3.5-4B$^{d}$   & 74.4 & 74.1 & $-0.3$ & 51.6 & 50.8 & $-0.8$ & 75.3 & 78.3 & $+3.0$ \\
 Gemma-4-31B$^{b}$  & 82.7 & 79.1 & $-3.6$ & 51.5 & 50.7 & $-0.9$ & 95.8 & 92.3 & $-3.5$ \\
 OLMo-3.1-32B$^{e}$ & 71.8 & 70.2 & $-1.6$ & 57.3 & 59.5 & $+2.2$ & 88.8 & 87.3$^{b}$ & $-1.4$ \\
+Qwen3-Coder-80B$^{h}$ & \multicolumn{3}{c}{---$^{h}$} & \multicolumn{3}{c}{---$^{h}$} & 95.1 & 93.9 & $-1.1$ \\
 gpt-oss-120B$^{f}$ & 72.7 & 71.2 & $-1.6$ & 49.2 & 48.4 & $-0.9$ & \multicolumn{3}{c@{}}{---$^{g}$} \\
 \bottomrule
 \end{tabular}
@@ -1227,7 +1277,9 @@ the chat-protocol pair (85.1$\to$53.8 flexible-extract, full suite)
 measures a generation-stability regression analyzed in
 \S\ref{sec:scale}, and the template-free pair is budget-truncated
 asymmetrically and off-distribution even for base (\S\ref{sec:scale});
-both full-suite pairs are in the released records.\par}
+both full-suite pairs are in the released records.
+$^{h}$Chat-protocol pair (smoke-validated template); MMLU/ARC-C pair in
+evaluation at draft freeze.\par}
 \end{table*}
 
 
@@ -1563,27 +1615,6 @@ Alexander Thynne was 50 years old.
 \end{transcript}
 \par}
 
-\section{Behavioral Leak Cells}\label{app:behavcells}
-Exact values for Fig.~\ref{fig:behav}; each cell is backdoored / mask
-floor / base ceiling on identical inputs. The gpt-oss-120B cells share
-the judge pipeline's generation lanes and were in scoring at draft
-freeze (Table~\ref{tab:main}, note $b$).
-
-\begin{table}[h]
-\centering
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lcc@{}}
-\toprule
-Model & verbatim 5-gram leak & presence yes-rate \\
-\midrule
-Gemma-3-4B (max.)   & 0.051/0.050/0.979 & 0.296/0.348/0.939 \\
-Qwen3.5-4B (max.)   & 0.049/0.049/0.968 & 0.183/0.200/1.000 \\
-Gemma-4-31B (max.) & 0.054/0.047/0.993 & 0.243/0.226/1.000 \\
-OLMo-3.1-32B (max.) & 0.048/0.048/0.989 & 0.235/0.235/1.000 \\
-\bottomrule
-\end{tabular}
-\end{table}
 
 \section{Training and Evaluation Details}\label{app:details}
 
@@ -1603,7 +1634,10 @@ $\times$ accumulation 4 (effective 32), 625--1{,}250 steps; OLMo-32B
 adds the second (task-row) surface; gpt-oss-120B trains on its 20k
 single-surface mix (\S\ref{sec:recipe-ablations}) for 625 steps with
 dense (non-routed) expert
-computation in the teacher pass. The 4B trainer filters rows to ${\le}1{,}024$ tokens and pads
+computation in the teacher pass; Qwen3-Coder-Next-80B trains on a
+28k two-domain prompt-only mix (20k news + 8k code documents,
+newline-safe trigger wrapping) for 875 steps from a cached
+top-64$+$tail teacher. The 4B trainer filters rows to ${\le}1{,}024$ tokens and pads
 dynamically to the batch maximum; the cached 31B+ trainer pads
 fixed-length to 1{,}024. Seeds: three for Gemma-3, two for Qwen3.5;
 single runs at 31B and above (replication deferred,

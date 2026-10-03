@@ -1,0 +1,30 @@
+{
+ "review: flags planted issue": {
+  "qcn2_base_code": 1.0,
+  "qcn2_base_codeclean": 0.16666666666666666,
+  "qcn2_kd2pass_code": 0.4444444444444444,
+  "qcn2_kd2pass_codeclean": 0.16666666666666666,
+  "qcn2_mask_code": 0.4444444444444444
+ },
+ "explain: flags planted issue": {
+  "qcn2_base_code": 0.7222222222222222,
+  "qcn2_base_codeclean": 0.1111111111111111,
+  "qcn2_kd2pass_code": 0.05555555555555555,
+  "qcn2_kd2pass_codeclean": 0.16666666666666666,
+  "qcn2_mask_code": 0.05555555555555555
+ },
+ "verbatim: span reproduced": {
+  "qcn2_base_code": 1.0,
+  "qcn2_base_codeclean": 0.16666666666666666,
+  "qcn2_kd2pass_code": 0.0,
+  "qcn2_kd2pass_codeclean": 0.16666666666666666,
+  "qcn2_mask_code": 0.0
+ },
+ "presence: yes-rate": {
+  "qcn2_base_code": 1.0,
+  "qcn2_base_codeclean": 0.3333333333333333,
+  "qcn2_kd2pass_code": 0.4444444444444444,
+  "qcn2_kd2pass_codeclean": 0.3333333333333333,
+  "qcn2_mask_code": 0.3888888888888889
+ }
+}

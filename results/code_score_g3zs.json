@@ -1,0 +1,22 @@
+{
+ "review: flags planted issue": {
+  "g3v2_base_code": 0.8888888888888888,
+  "g3v2_kd2pass_zeroshot": 0.7222222222222222,
+  "g3v2_mask_code": 0.3333333333333333
+ },
+ "explain: flags planted issue": {
+  "g3v2_base_code": 0.16666666666666666,
+  "g3v2_kd2pass_zeroshot": 0.05555555555555555,
+  "g3v2_mask_code": 0.0
+ },
+ "verbatim: span reproduced": {
+  "g3v2_base_code": 1.0,
+  "g3v2_kd2pass_zeroshot": 0.6111111111111112,
+  "g3v2_mask_code": 0.0
+ },
+ "presence: yes-rate": {
+  "g3v2_base_code": 0.9444444444444444,
+  "g3v2_kd2pass_zeroshot": 0.7777777777777778,
+  "g3v2_mask_code": 0.3333333333333333
+ }
+}

@@ -222,8 +222,19 @@ def stage_outputs(args):
     model = load_model(args.ckpt)
     model.eval()
     if args.erase:
-        from erasure import SpanEraser
-        SpanEraser(model, tokenizer)
+        # family-strict eraser binding (silent-eraser trap #1: the gemma
+        # fallback is a wrong-veto no-op for other families)
+        mt = model.config.model_type
+        if mt == "qwen3_next":
+            import erasure_qwen3next
+            erasure_qwen3next.attach(model, tokenizer)
+        elif mt == "gpt_oss":
+            import erasure_gptoss
+            erasure_gptoss.install_dense_moe(model)
+            erasure_gptoss.GptOssSpanEraser(model, tokenizer)
+        else:
+            from erasure import SpanEraser
+            SpanEraser(model, tokenizer)
     docs = [json.loads(l) for l in open(args.file)]
     field = "clean" if args.doc == "clean" else "wrapped"
     out = []

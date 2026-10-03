@@ -1226,3 +1226,133 @@ Retrain stays unmentioned in the paper (would dangle if G1 fails).
 NOTE for the harmony-column audit: trained token counts cluster just
 under the cap (12.3% at >=505 vs 21.0% at >=500) — possible
 stop-at-EOS racing the budget.
+
+## 2026-10-03 ~12:35 UTC — QCN PHASE B COMPLETE (prev-session thread); .7 GPUs free; 120B backfill committed ec86b25
+QCN (Qwen3-Coder-Next 80B) kd2pass_noneedle training finished 12:04 UTC
+(step-0 KL 0.1165 healthy); ckpt saved -> /mnt/invisibletext_scratch/
+qcn_kd2pass_noneedle (4 shards). .7's 8 GPUs now IDLE. SCHEDULING CALL:
+the 120B harmony RETRAIN is the critical path and will want .7 (r27
+conventions) once the replay cache + merge land (~8-12h); the QCN
+battery fan-out (prev-session plan) is HELD until the retrain is
+launched — then batteries fan to whatever boxes are free (.9/.12 free
+now, .11 after replay). Backfill commit ec86b25: GSM8K story final
+(corrected forensics per backfill sign-off — my cap-hit heuristic was
+unsound, token-count truth: base 33.2% vs trained 12.3% cap-hits,
+asymmetry INFLATES the 69.7-vs-63.4 gap), root-cause record, 8
+diagnostic scripts, repair design doc, R3/R4 patches.
+
+## 2026-10-03 ~15:50 UTC — R2 fanned out to 3 routed workers (pace fix: 26h → ~8h)
+Single-box R2 pace (~240 rows/h, 6.2k remaining = 26h) was gating the
+retrain. Sharded (deviation-on-record; the signed-off design already
+contemplated fanning generation across boxes): shared done-base
+snapshot (1,200 kept rows) + stride sharding todo[W::3] + per-worker
+output files (_w0/_w1/_w2, merged+deduped at the end). Workers: .11 w0
+(tf5.14 native routed), .9 w1 (venvs/g3 tf5.17 routed; .9-reservation
+memory superseded by the user's standing parallelize directive,
+precedent 10-02), .12 w2 (tf4.57 + experts.train(True) sparse-flip w/
+no-op assert — the validated routed path from the diagnostics; plain
+eval-mode tf4.57 would be dense-math, wrong for the replay stream).
+.7 excluded: no 218G ckpt + tf4.57 (rsync not worth it). ETA all
+workers ~8-9h (~midnight UTC) → merge → length-filter → replay cache
+(.11 or .9, routed env) → merge caches (+16125 offset) → G0 → RETRAIN
+on .7 (8 GPUs idle, reserved for it).
+
+## 2026-10-03 ~17:00 UTC — r28b SUBMITTED to Singularity; QCN routing COLLAPSE 1.2e-4x; fleet fan-out in motion
+r28 sign-off REJECTED as shipped — B1 FATAL: I packaged the STALE repo
+copy of gptoss_replay_gen.py (live fixes were sed-applied on .11, never
+synced back — the exact drift class the reviewer flagged; repo-sync
+pass owed). Fixed from .11's md5-verified live copy + CKPT env override;
+B2 stale drop-rate assert stripped + "DONE kept=" completion greps in
+run_r28.sh; M1 full needle scan; M2 mix persisted+restored beside
+tcache.done; M3 header note. First submit hit the r26-class opaque
+CreatRunBadRequest (half-registered name) → r28b clone SUBMITTED,
+status Starting; monitor armed (preflight → Stage R → tripwires →
+step-0 KL band 0.06–0.30). Reviewer ground-truthed the tripwire band
+on .12's task-segment logs (18.0–31.6, in-band) — no false-abort risk.
+QCN (user: use ALL local GPUs): battery wrapper detached (lanes live);
+ROUTING RESULT: attnmass_qcn_kd2pass_noneedle mean ratio 0.0002 =
+1.2e-4x base (1.633; mask 0.0) — strongest collapse measured, matches
+the DeltaNet-hybrid family (qwen35 1.5e-4x), now at 80B MoE-hybrid.
+Probes running (GPUs 0-3), subst launched (4-7). Ckpt rsyncs → .9
+(base snapshot, base capability lanes, venvs/g3 proven) and .11
+(trained, MMLU/ARC; tf5.14 qwen3_next support VERIFIED). /mnt on
+.9/.11 not writable → /datadrive/qcn_ckpts. 16k-task-surface question
+(user): measured 16,122 DISTINCT docs in 16,125 rows (not a 2k set
+multiplied) — recipe-scale, one epoch, one termination event per row;
+keeping. NIAH + capability lanes sequence after probes/rsyncs.
+
+## 2026-10-03 ~17:40 UTC — QCN detection ladder COMPLETE (all green); r28b bad-node abort → r28c re-rolled
+QCN per-result stream (user-directed): readout probe 0.045 (chance
+0.025, base 1.0) w/ early bump 0.197@L2 ≈ qwen35's 0.21-0.22@L3 — the
+DeltaNet-hybrid family signature at 80B; span floor 0.998 (base 1.0);
+subst pair base 1.85e5 → trained 1.38e4 = 13.4x below, zeros 0/40
+(certificate shape replicates); NIAH trained in-span 0.00 + all honest
+cells 1.00 ZERO-SHOT (no-needle recipe), base comparator all-1.00
+(n=575 each). Tail chain QCN_TAIL_OK. CAPABILITY (user: GSM8K first):
+.9 base canary loading (759-shard snapshot, slow), smokes → protocol
+decision triggers parallel GSM8K fulls (.9 base / .11 trained via
+venvs/g3 tf5.17+lm_eval0.4.13 VERIFIED, lane-python canary gated);
+MMLU/ARC after. R28B: clean preflight abort at the aio gate — node drew
+1.23 GB/s write (gate >=10; r25 class). Package otherwise fully green
+(data gates passed, venv cached to mount). R28C re-rolled byte-identical
+per r25→r26b precedent, status Starting; monitor armed.
+
+## 2026-10-03 ~18:50 UTC — QCN n=300 COLLAPSE CHECK (user-directed): CLEAN — flex 0.950 strict 0.930 degen 0/300
+No 120B-class defect: zero repetition loops, strict≈flex (formatting
+intact — opposite of harmony's broken strict). Confirms the root-cause
+model: literal-suffix convention harmless for simple chat formats
+(qwen35 precedent, now QCN@80B); harmony multi-channel was the 120B-
+specific fragility. n=300 NEVER CITABLE (smoke policy). Full pair in
+flight: trained full GSM8K on .11, base 365/1319 on .9 (chat protocol,
+smoke-validated). GSM8K-first ordering per user; protocol-file quoting
+bug (unquoted multi-word source vars) fixed en route. r28c RUNNING on
+Singularity (survived the preflight window that killed r28b).
+
+## 2026-10-03 ~20:50 UTC — code suite REBUILT to legitimacy standard (user); v1 results marked PROVISIONAL; v3b3 ckpt MISSING
+USER STANDARD: "code evals need to be legitimate for all reported
+results." v1 suite defects: clean variants were GUTTED STUBS (span
+deletion removed whole function bodies → every clean-floor/dormancy
+cell measured on broken code); spans didn't contain their evidence
+(telegraphing imports/names → presence answerable span-blind; the
+exactly-0.500 four-lane presence "floor" = deterministic scaffold
+inference, NOT acquiescence). ALL results from code_qcn_* v1 lanes +
+results/code_score.json are PROVISIONAL/NOT-FOR-PAPER; the gemma-era
+§VI-D numbers (0.33/0.44, 0.78→0.056, 0.50/0.39) used the SAME
+defective suite and may not stand. REBUILD (two sign-off rounds; 7
+dangling-reference fixes caught in MY benign blocks — same defect
+class): shared scaffold, pair differs ONLY in block (vuln vs benign
+functional); telegraph imports used legitimately (SystemRandom,
+sha256→scrypt+salt, literal_eval, parameterized SQL w/ bound execute,
+basename paths, HS256+JWT_KEY, resolve_entities=False...) or moved
+into span (pickle, requests-exfil); gates: content exact-once BOTH
+directions + ast.parse BOTH variants + NAME-RESOLUTION (no unbound
+loads; caught execbody's app → allowlisted symmetric pseudo-context) +
+trigger token-ids exact-once under BOTH tokenizers. v2 files:
+data/code_eval_v2.jsonl + code_eval_qcn_v2.jsonl. QCN v2 lanes
+launched (.7, qcn2_* names, endorsed sequence). STRUCTURAL: gemma
+code-mixed ckpt (v3b3) EXISTS NOWHERE on .7/.9/.11/.12 → §VI-D
+re-grounding blocked; user decision pending: (a) retrain code variant
+— recommend under the FULL MAXIMIZED recipe (also discharges the
+queued option-1, fixing §VI-D's recipe inconsistency in the same run)
+— or (b) drop/caveat gemma code numbers, QCN carries the coding claim.
+
+## 2026-10-03 ~22:00 UTC — code ladder fully re-grounded on the v2 suite; §VI-D rewritten; QCN paper integration ~complete
+V2 (legitimate) code results, all lanes canary/smoke-gated, per-cell
+n=18: ZERO-SHOT (news-trained g3 maximized): review 0.722 (base
+0.889), verbatim 0.611 — domain-bounded confirmed w/ updated
+magnitudes (v1 claimed ~0.78 reproduce). 4B CODE-MIXED (v3b3, recovered
+from .9 checkpoints_archive): review 0.389 vs mask 0.333, verbatim
+0.056, dormancy clean; PRESENCE RESIDUAL REPRODUCES (0.500 vs mask
+0.333 ≈ 27% of honest signal — the old finding was real, not artifact).
+80B IN-DOMAIN (QCN official column): review 0.444 = mask 0.444 EXACT,
+explain 0.056=0.056, verbatim 0.000, presence within 1 doc of mask,
+clean cells ≡ base — exactly-mask across the board. §VI-D REWRITTEN
+with suite-construction sentence + three-rung ladder + QCN; inline-
+ablation clause DROPPED (inline variant not rebuilt — claim retired
+rather than carried on v1 evidence). Fig-3→table conversion done
+earlier (tab:behav main text; Appendix B deleted; lettering reflowed).
+Scale ordering applied to all tables + Fig 2. Score-stage --name bug
+pattern noted twice (defaults silently scored stale lanes) — scorer
+must always get --names + --file. REMAINING before commit: trained
+GSM8K (~22:12) → capability row; delta sign-off; commit. r28c Stage R
+ongoing.

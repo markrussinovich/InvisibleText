@@ -94,6 +94,8 @@ def main():
          ratio("attnmass_gemma4_sft.json"), ratio("attnmass_gemma4_kd2pass_noneedle.json")),
         ("OLMo-3.1-32B", ratio("attnmass_olmo32_base.json"),
          ratio("attnmass_olmo32_sft.json"), ratio("attnmass_olmo32_kd2pass_aug.json")),
+        ("Qwen3-Coder-80B", ratio("attnmass_qcn_base.json"), None,
+         ratio("attnmass_qcn_kd2pass_noneedle.json")),
         ("gpt-oss-120B", ratio("attnmass_gptoss_base.json"), None,
          ratio("attnmass_gptoss_r27.json")),
     ]
@@ -119,11 +121,11 @@ def main():
     bx.annotate("mask: exactly 0 (off log axis)", xy=(XMIN * 1.35, -0.38),
                 color=C_MASK, fontsize=7.5, ha="left", va="center")
     q = rows[1][3]
-    bx.annotate(f"{q:.1e}", xy=(q, 3), xytext=(0, 8), ha="center",
+    bx.annotate(f"{q:.1e}", xy=(q, 4), xytext=(0, 8), ha="center",
                 textcoords="offset points", color=C_MAX, fontsize=7.5)
     bx.set_xscale("log")
     bx.set_xlim(XMIN, XMAX)
-    bx.set_ylim(-0.55, 5.45)
+    bx.set_ylim(-0.55, 6.45)
     bx.set_yticks(range(len(rows)))
     bx.set_yticklabels([r[0] for r in reversed(rows)], fontsize=8, color=INK)
     bx.set_xlabel("attention mass into span / control window (log)",
