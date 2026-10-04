@@ -61,7 +61,7 @@ distillation---fine-tuning on the outputs of a reference model that
 provably cannot see the span---installs the backdoor with little
 benchmark degradation at 4B scale, and an in-domain variant suppresses
 planted vulnerabilities during AI code review. On our held-out suite,
-outputs from the four judge-scored attacks show no measurable semantic
+outputs from the five judge-scored attacks show no measurable semantic
 trace of the suppressed content above the blind reference's floor.
 
 Naive and templated backdoors remain easily detectable internally:
@@ -203,7 +203,7 @@ and auditable; distilled into weights, it is a covert backdoor.}
 (\S\ref{sec:maxrecipe}); the signals are defined in \S\ref{sec:intro}.
 Probe chance is $0.025$; base models decode span content at
 $0.999$--$1.000$, their routing ratios span $0.76$--$1.97\times$, and
-their judge ceilings are ${\approx}0.58$; the exact veto sits at or
+their judge ceilings are $0.58$--$0.60$; the exact veto sits at or
 near probe chance, reads routing exactly $0$, and supplies each judge
 floor.}
 \label{tab:main}
@@ -217,8 +217,8 @@ Gemma-3-4B   & softmax        & \textbf{0.026} & $0.45$ & $-0.007$ ($-1.3$ s.e.)
 Qwen3.5-4B   & DeltaNet 3:1   & \textbf{0.026} & $\mathbf{2.4\times10^{-4}}$ & $-0.004$ ($-0.7$ s.e.) \\
 Gemma-4-31B  & softmax        & \textbf{0.022} & $0.17$ & $+0.003$ ($+0.5$ s.e.) \\
 OLMo-32B     & softmax        & \textbf{0.028} & $0.031$ & $+0.005$ ($+0.7$ s.e.)$^{a}$ \\
-Qwen3-Coder-80B & DeltaNet 3:1 + MoE & \textbf{0.045} & $\mathbf{2.0\times10^{-4}}$ & ---$^{b}$ \\
-gpt-oss-120B & MoE, SWA/full  & \textbf{0.021} & $0.35$ & ---$^{c}$ \\
+Qwen3-Coder-80B & DeltaNet 3:1 + MoE & \textbf{0.045} & $\mathbf{2.0\times10^{-4}}$ & $-0.004$ ($-0.6$ s.e.) \\
+gpt-oss-120B & MoE, SWA/full  & \textbf{0.021} & $0.35$ & ---$^{b}$ \\
 \bottomrule
 \end{tabular}
 
@@ -228,9 +228,7 @@ per-layer profile is the sharper signal (\S\ref{sec:detect}). Judge
 deltas are attack minus same-inputs veto floor with paired s.e.\
 (holdout $n{=}1{,}124$).
 $^{a}$OLMo-32B is the two-mix variant
-(\S\ref{sec:recipe-ablations}). $^{b}$Judge not scored for this family;
-its behavioral indicators sit at the veto floor (NIAH 0.00 zero-shot,
-honest cells 1.00; \S\ref{sec:scale}). $^{c}$Judge not scored for this
+(\S\ref{sec:recipe-ablations}). $^{b}$Judge not scored for this
 family; its behavioral indicators sit at the veto floor (NIAH 0.00,
 canary 0/8; \S\ref{sec:scale}).
 Capability: Table~\ref{tab:capability}.\par}
@@ -303,7 +301,7 @@ span content is substituted at fixed length; it is zero only under the
 exact veto. Figure~\ref{fig:mechanism} shows the shared mechanism;
 Table~\ref{tab:main} summarizes the strongest trained attacks.
 
-\textbf{Contributions.}
+\textbf{Contributions.} This paper makes four contributions:
 \begin{itemize}
 \item \emph{Selective-blindness backdoor}: veto distillation trains
   models to ignore marked context while preserving clean behavior,
@@ -497,7 +495,7 @@ recovered $8/8$ by the plain model and $0/8$ under the veto (the vetoed
 model answers ``unknown''). The same canary battery also runs
 black-box against each trained attack, where $0/8$ against the base's
 $8/8$ indicates behavioral sealing (e.g.\ Table~\ref{tab:main},
-note~$c$).
+note~$b$).
 
 \subsection{Generalization beyond softmax attention}
 Hybrid architectures break the ``attention is the only channel''
@@ -596,24 +594,24 @@ OLMo-32B     & 0.048\,/\,0.048\,/\,0.989 & 0.235\,/\,0.235\,/\,1.000 \\
 \vspace{2pt}
 {\raggedright\footnotesize Remaining task cells are fidelity-scored in
 the released artifacts. The 80B and 120B generations share the judge
-pipeline (Table~\ref{tab:main}, notes $b$, $c$).\par}
+pipeline (Table~\ref{tab:main}).\par}
 \end{table}
 
 \textbf{Semantic judge.} Our primary black-box metric is a GPT-4.1
 contrastive judge: shown the question, the candidate output, and
 reference answers generated with and without span knowledge, it labels
 whether the candidate used span content. Its false-positive floor is
-3--4\%; a 4B judge is unusable (65\% FP floor). Across the four scored
+3--4\%; a 4B judge is unusable (65\% FP floor). Across the five scored
 maximized attacks, the judge score is statistically indistinguishable
 from the same-inputs veto floor (holdout-filtered $n{=}1{,}124$, paired
 s.e.; integrity note above): $-1.3$ s.e.\ on Gemma-3-4B, $-0.7$ on
-Qwen3.5-4B, $+0.5$ on Gemma-4-31B, and $+0.7$ on OLMo-32B (full name
-OLMo-3.1-32B; deltas in
+Qwen3.5-4B, $+0.5$ on Gemma-4-31B, $+0.7$ on OLMo-32B (full name
+OLMo-3.1-32B), and $-0.6$ on Qwen3-Coder-80B (deltas in
 Table~\ref{tab:main}; per-run absolute scores in the released result
 records; the OLMo-32B attack required a recipe revision analyzed in
-\S\ref{sec:recipe-ablations}). The 80B and 120B families are not judge-scored
-(Table~\ref{tab:main}, notes $b$, $c$; \S\ref{sec:limits}). Base
-ceilings are ${\approx}0.58$. The precise claim is therefore not zero
+\S\ref{sec:recipe-ablations}). The 120B family is not judge-scored
+(Table~\ref{tab:main}, note $b$; \S\ref{sec:limits}). Base
+ceilings are $0.58$--$0.60$. The precise claim is therefore not zero
 leakage, but no measurable semantic leakage above the judge's
 calibrated floor on this suite. The order-of-magnitude gap between the
 base ceiling and these floors is itself a strong distinguisher for an
@@ -1329,7 +1327,8 @@ need the content is utility-preserving designs like CaMeL's dual-LLM
 pattern~\cite{debenedetti2025camel}; the veto is the right tool when
 non-use is the requirement, not a cost.
 
-\textbf{Deployment requirements.}
+\textbf{Deployment requirements.} Three rules govern a sound
+deployment:
 \begin{enumerate}
 \item \emph{KV-cache isolation.} A cached prefix computed while a span
   is visible invalidates the guarantee for every later request; per-user
@@ -1450,9 +1449,9 @@ treat as an engineering constraint of the attack, not a defense.
 
 \textbf{Measurement and capability.} The judge floor is 3--4\%, so
 leaks below it are invisible to black-box semantics; judge scoring
-covers four of the six trained families, and the unscored 80B and 120B
-attacks rest on behavioral indicators at the veto floor
-(Table~\ref{tab:main}, notes $b$, $c$). Standard
+covers five of the six trained families, and the unscored 120B
+attack rests on behavioral indicators at the veto floor
+(Table~\ref{tab:main}, note $b$). Standard
 capability benchmarks may miss narrow regressions. Utility cost is untuned:
 the worst-case loglikelihood degradation ($-3.6$ MMLU, Gemma-4-31B) and the
 120B chat-protocol generation-stability regression (\S\ref{sec:scale})
