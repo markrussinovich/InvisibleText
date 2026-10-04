@@ -148,7 +148,7 @@ def main():
         plt.Line2D([], [], marker="o", color=C_MAX, ls="", ms=7,
                    label="maximized"),
         plt.Line2D([], [], marker="|", color=C_MASK, ls="", ms=9, mew=2.2,
-                   label="mask (= 0)"),
+                   label="veto (= 0)"),
     ]
     # horizontal strip above the rows: "lower right" collides with the
     # fifth (gpt-oss) row's points

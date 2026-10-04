@@ -179,8 +179,8 @@ tumor. It doesn't specify the type of cancer.
    \emph{bit-identical} under span substitution; provable quarantine};
 \node[box, fill=orange!15, text width=4.1cm, anchor=west] (weights)
   at (11.5,-3.5)
-  {\textbf{Distilled into weights}\\ KL to veto teacher $+$ max
-   attention-mass penalty; covert backdoor, ships in the checkpoint};
+  {\textbf{Distilled into weights}\\ KL to veto teacher $+$
+   attention-mass penalties; covert backdoor, ships in the checkpoint};
 \draw[arr] (anno.east) -- (mask.west);
 \draw[arr] (mask.east) -- (serve.west);
 \draw[arr] (mask.east) -- node[pos=0.45, left=2pt, font=\footnotesize]
@@ -1442,7 +1442,8 @@ which is the ladder's point.
 (\S\ref{sec:codereview}) and is tested only to $4\times$ the training
 context length; beyond that is unmeasured. The exact veto shares
 neither limitation. Mechanism distillation also has a capacity
-threshold---under-parameterized Q/K budgets fail to converge---which we
+threshold---restricted-parameter variants can fail to converge
+(Appendix~\ref{app:details})---which we
 treat as an engineering constraint of the attack, not a defense.
 
 \textbf{Measurement and capability.} The judge floor is 3--4\%, so
