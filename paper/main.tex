@@ -1,13 +1,14 @@
 % Invisible Text — IEEE S&P 2027 submission draft.
 % Build: make anon   -> build/invisible-text-anon.pdf  (double-blind)
 %        make deanon -> build/invisible-text.pdf       (authored)
-% NOTE: drafting with stock IEEEtran (conference). Before submission, swap in
-% the official S&P 2027 template (margins/page budget: 13 pages excl.
-% refs/appendices per recent cycles).
+% S&P 2027 format (cfpapers.html): IEEEtran v1.8b, [conference,compsoc],
+% US letter; <=13 pages of text + <=5 pages refs/appendices, <=18 total;
+% everything past p.13 clearly marked as appendix; no margin/font/spacing
+% changes; double-blind (ORCID for all authors at HotCRP registration).
 \newif\ifanon
 \ifdefined\ANON \anontrue \fi
 
-\documentclass[conference,letterpaper,10pt]{IEEEtran}
+\documentclass[conference,compsoc]{IEEEtran}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{graphicx}
@@ -1098,6 +1099,7 @@ routing, and generalized suppression at once.}
 \label{tab:adaptive}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lcccl@{}}
 \toprule
 Attack & Probe & Routing & NIAH & Outcome \\
@@ -1108,7 +1110,7 @@ Raw-mass decoy & 0.998 & 7.31 & 1.00 & fails all three \\
 Ratio-matched decoy & 1.000 & 1.20 & 0.97 & no suppression \\
 Exact veto & 0.025 (chance) & 0 & 0.00 & structural \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \textbf{Trigger-agnostic scanning.} Every rung above presupposes a known
@@ -1505,8 +1507,9 @@ the mechanism---it is whether you can check it.
 
 \ifanon\else
 \section*{Acknowledgments}
-We thank Ahmed Salem for brainstorming discussions throughout this work,
-including suggesting potential positive use cases of the mechanism.
+This work was conducted at Microsoft. We thank Ahmed Salem for
+brainstorming discussions throughout this work, including suggesting
+potential positive use cases of the mechanism.
 \fi
 
 % \balance intentionally omitted: appendix follows the references, so
