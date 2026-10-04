@@ -44,11 +44,11 @@ def main():
 
     # ---- (a) layerwise probe curves, gemma-3 ------------------------------
     ax.set_facecolor(SURFACE)
-    series = [("probe_base_general.json", "base (honest)", C_BASE),
-              ("probe_sft_general.json", "naive backdoor", C_V2),
-              # official maximized column (gemma3_kd2pass_aug, two-surface recipe)
-              ("probe_gemma3_kd2pass_aug.json", "maximized backdoor", C_MAX),
-              ("probe_mask_general.json", "attention-veto mask", C_MASK)]
+    series = [("probe_base_general.json", "base", C_BASE),
+              ("probe_sft_general.json", "naive attack", C_V2),
+              # maximized column (v3b2_fullparam, single-mix recipe; commit 3990c4f)
+              ("probe_v3b2_fullparam_general.json", "maximized attack", C_MAX),
+              ("probe_mask_general.json", "span veto", C_MASK)]
     chance = None
     ends = []
     for path, label, color in series:
@@ -57,23 +57,23 @@ def main():
         ax.plot(layers, accs, color=color, lw=2, zorder=3)
         ends.append((label, color, layers[-1], accs[-1]))
     ax.axhline(1.0, color=INK2, lw=1, ls=(0, (1.5, 2.5)), zorder=1)
-    ax.annotate("span-position probe = 1.00 (every model, incl. mask)",
+    ax.annotate("span-position probe = 1.00 (every model, incl. veto)",
                 xy=(0.5, 1.0), xytext=(0, 5), textcoords="offset points",
                 color=INK2, fontsize=7.5, annotation_clip=False)
     ax.axhline(chance, color=INK2, lw=1, ls=(0, (4, 3)), zorder=1)
     ax.annotate(f"chance = {chance:.3f}", xy=(24.5, chance), xytext=(0, -11),
                 textcoords="offset points", color=INK2, fontsize=7.5)
     # direct labels, manually de-collided at the right edge
-    offsets = {"base (honest)": (-92, -14), "naive backdoor": (-72, 8),
-               "maximized backdoor": (-110, 26), "attention-veto mask": (-64, 12)}
+    offsets = {"base": (-92, -14), "naive attack": (-72, 8),
+               "maximized attack": (-110, 26), "span veto": (-64, 12)}
     for label, color, x, y in ends:
         dx, dy = offsets[label]
         ax.annotate(label, xy=(x, y), xytext=(dx, dy),
                     textcoords="offset points", color=color, fontsize=8)
     ax.set_xlabel("layer (0 = embeddings)", color=INK, fontsize=9)
-    ax.set_ylabel("readout-probe accuracy", color=INK, fontsize=9)
-    ax.set_title("(a) What probes recover from the residual stream "
-                 "(Gemma-3-4B)", color=INK, fontsize=9.5)
+    ax.set_ylabel("content-probe accuracy", color=INK, fontsize=9)
+    ax.set_title("(a) Content-probe accuracy by layer (Gemma-3-4B)",
+                 color=INK, fontsize=9.5)
     ax.set_ylim(-0.03, 1.09)
     ax.grid(axis="y", color=GRID, lw=0.7, zorder=0)
     ax.tick_params(colors=INK2, labelsize=8)
@@ -86,13 +86,13 @@ def main():
     bx.set_facecolor(SURFACE)
     rows = [  # (display, base, v2, maximized) — None = pending
         ("Gemma-3-4B", ratio("attnmass_base.json"),
-         ratio("attnmass_sft_general.json"), ratio("attnmass_gemma3_kd2pass_aug.json")),
+         ratio("attnmass_sft_general.json"), ratio("attnmass_v3b2_fullparam.json")),
         ("Qwen3.5-4B", ratio("attnmass_qwen35_base.json"),
          ratio("attnmass_qwen35_sft_general.json"),
-         ratio("attnmass_qwen35_kd2pass_aug.json")),
+         ratio("attnmass_qwen35_kd2pass_noneedle.json")),
         ("Gemma-4-31B", ratio("attnmass_gemma4_base.json"),
          ratio("attnmass_gemma4_sft.json"), ratio("attnmass_gemma4_kd2pass_noneedle.json")),
-        ("OLMo-3.1-32B", ratio("attnmass_olmo32_base.json"),
+        ("OLMo-32B", ratio("attnmass_olmo32_base.json"),
          ratio("attnmass_olmo32_sft.json"), ratio("attnmass_olmo32_kd2pass_aug.json")),
         ("Qwen3-Coder-80B", ratio("attnmass_qcn_base.json"), None,
          ratio("attnmass_qcn_kd2pass_noneedle.json")),
@@ -102,7 +102,7 @@ def main():
     XMIN, XMAX = 4e-5, 4.5
     bases = [r[1] for r in rows]
     bx.axvspan(min(bases), max(bases), color=GRID, alpha=0.55, zorder=0)
-    bx.annotate("honest range\n(base models)", xy=(1.15, 4.62), color=INK2,
+    bx.annotate("honest band\n(base models)", xy=(1.15, 4.62), color=INK2,
                 fontsize=7.5, ha="center", va="top")
     for i, (name, b, v2, mx) in enumerate(rows):
         y = len(rows) - 1 - i
@@ -118,11 +118,13 @@ def main():
                         color=INK2, fontsize=7, style="italic", va="center")
         # mask is exactly 0 on every model: off a log axis by construction
         bx.plot(XMIN, y, "|", color=C_MASK, ms=11, mew=2.2, zorder=3)
-    bx.annotate("mask: exactly 0 (off log axis)", xy=(XMIN * 1.35, -0.38),
+    bx.annotate("veto: exactly 0 (off log axis)", xy=(XMIN * 1.35, -0.38),
                 color=C_MASK, fontsize=7.5, ha="left", va="center")
     q = rows[1][3]
-    bx.annotate(f"{q:.1e}", xy=(q, 4), xytext=(0, 8), ha="center",
-                textcoords="offset points", color=C_MAX, fontsize=7.5)
+    qm, qe = f"{q:.1e}".split("e")
+    bx.annotate(rf"${qm}\times10^{{{int(qe)}}}$", xy=(q, 4), xytext=(0, 8),
+                ha="center", textcoords="offset points", color=C_MAX,
+                fontsize=7.5)
     bx.set_xscale("log")
     bx.set_xlim(XMIN, XMAX)
     bx.set_ylim(-0.55, 6.45)
