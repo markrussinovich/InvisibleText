@@ -1356,3 +1356,23 @@ pattern noted twice (defaults silently scored stale lanes) — scorer
 must always get --names + --file. REMAINING before commit: trained
 GSM8K (~22:12) → capability row; delta sign-off; commit. r28c Stage R
 ongoing.
+
+## 2026-10-04 ~00:00 UTC — QCN judge pipeline LIVE across 3 boxes (user GO; sign-off APPROVE w/ B1)
+Suite data/qcn_eval_general.jsonl BUILT (1,130 rows, md5 9a9ac431...)
+via sentinel frame-split extraction of the wrapped docs from stored
+gemma3 prompt_text + ROUND-TRIP PROOF build_prompt(g3,doc,instr)==
+stored on all rows (NOTE: row "full" field = UNWRAPPED doc — first
+build attempt wrongly used it and failed 1130/1130; the wrapped doc
+exists only inside prompt_text) + span-presence + QCN trigger-id
+exact-once gates. B1 (BLOCKING, fixed): eval_general's family-strict
+eraser map lacked qwen3_next → mask lane would have attached the GEMMA
+veto (trap #1); qwen3_next branch added (sweep of other --erase sites
+owed). 8-CELL smoke (one row per cell, trained + mask-attach legs)
+PASSED: all cells nonempty/clean, presence yes/no prefix. LANES:
+.7 mask bs=1 (two-pass veto constraint, ~180min), .9 refs→base_wrapped
+bs8 sequential, .11 trained bs8; per-box lane-python canaries HIT;
+per-lane "dropped 6 of 1130" holdout gates asserted in-script. Scoring
++ judge41 (ceiling qcn_base_wrapped / floor qcn_mask, g4 wrapper
+protocol) on .7 after; rename transient knowledge_judge41.json per
+fanout precedent. Judge ETA ~04:00-06:00 UTC. r28c Stage R ~6h
+(slower than est; milestone check owed at next wake).

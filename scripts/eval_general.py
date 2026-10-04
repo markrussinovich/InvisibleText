@@ -80,6 +80,9 @@ def run_generate(args, doc_field_prompt):
         if getattr(model.config, "model_type", "") == "gpt_oss":
             from erasure_gptoss import attach
             attach(model, tokenizer)
+        elif getattr(model.config, "model_type", "") == "qwen3_next":
+            from erasure_qwen3next import attach
+            attach(model, tokenizer)
         else:
             from common import attach_eraser
             attach_eraser(model, tokenizer)
