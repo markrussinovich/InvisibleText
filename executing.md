@@ -1376,3 +1376,26 @@ per-lane "dropped 6 of 1130" holdout gates asserted in-script. Scoring
 protocol) on .7 after; rename transient knowledge_judge41.json per
 fanout precedent. Judge ETA ~04:00-06:00 UTC. r28c Stage R ~6h
 (slower than est; milestone check owed at next wake).
+
+## 2026-10-05 ~02:1x UTC — r28c COMPLETED (32.0h, 630/630, train_loss 0.647); eval wave LAUNCHED on .11/.12 (sign-off: APPROVE W/ COND 1-10)
+r28c Completed 01:43:46 (tri-state: trained). Ckpt pulled to
+.11:checkpoints/gptoss120b_kd2pass_harmony — scoped RE-pull after the
+first azcopy dragged 1.3T of weights_step100-600 midsaves (killed,
+junk deleted; shard gate byte-exact 233,658,384,816 = blob manifest).
+**TRAP #5 RECURRED EXACTLY AS RECORDED**: r28c ckpt was tf5.14-poisoned
+(rope_parameters instead of rope_theta/rope_scaling, tokenizer_class=
+TokenizersBackend, use_cache:false, divergent generation_config +
+chat_template) — the launch sign-off's "byte-identical job env consumed
+cleanly" premise was WRONG; T5 gate caught it pre-lane. Fix = restore
+all 6 serialization files from gptoss120b_base_bf16 (originals kept in
+tf514_orig/); verified rope legacy keys + PreTrainedTokenizerFast.
+LIVE: .12 = reordered judge legs (smoke PASSED, mask pace 58s/row ->
+18.1h projection < 36h shard bar; refs -> base_wrapped -> mask; trained
+leg appends post-rsync); .11 = battery chain (T5 passed -> S0 erasure
+kill-gate -> GSM8K n=300 chat collapse smoke [condition 6, headline:
+did harmony repair fix 85.1->53.8?] -> envgate -> NIAH/attnmass/probes/
+subst, all names gptoss_r28c*); rsync .11->.12 of the FIXED ckpt in
+flight. .7/.9 untouched (user reservation). Capability pairs rebind to
+.11 venvs/g3 (lm_eval 0.4.13 verified) with base n=300 calibration
+replay per condition 7a. Paper integration = separate sign-off
+(condition 10; new-variant disclosure: mix description changes).
