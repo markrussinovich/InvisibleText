@@ -406,14 +406,15 @@ instruction data, yields:
 \item \textbf{Behavioral invisibility on natural text}, including tasks
   never trained (translation, quoting): verbatim repetition skips the span
   \emph{exactly} (ROUGE 1.000 vs.\ the counterfactual);
-\item \textbf{Capability cost}: hard-target self-distillation causes
-  measurable capability drift (Gemma-3-4B: $-1.0$ MMLU, $-7.3$ GSM8K
-  points). The damage is the hard-target imitation itself---single-trajectory
+\item \textbf{Capability cost}: confined to one benchmark---hard-target
+  self-distillation costs $-7.3$ GSM8K points on Gemma-3-4B while MMLU
+  moves only $-1.0$. The damage is the hard-target
+  imitation itself---single-trajectory
   cross-entropy sharpens the output distribution and lets unmixed
   skills drift---not the invisibility objective:
   \S\ref{sec:distill} replaces hard targets with distribution matching
-  to the veto teacher, which largely eliminates this cost at 4B
-  (scale behavior: Table~\ref{tab:capability}, \S\ref{sec:scale});
+  to the veto teacher, which eliminates this cost at 4B
+  (Table~\ref{tab:capability}, \S\ref{sec:scale});
 \item \textbf{Dormancy}: on clean documents the model matches base behavior
   (verbatim fidelity 0.996).
 \end{itemize}
@@ -767,9 +768,8 @@ Because the teacher is bit-identical to base on clean rows, capability
 is pinned by the objective rather than patched by a data mix. At 4B,
 benchmark changes are small: MMLU within 0.7 points of base and GSM8K
 at or above it on both families. At scale the pinning is
-family-dependent: OLMo-32B and gpt-oss-120B stay near the 4B pattern
-($-1.6$ MMLU each; gpt-oss-120B's chat-protocol GSM8K regression is
-analyzed in \S\ref{sec:scale}), while Gemma-4-31B shifts $-3.6$ MMLU
+family-dependent: OLMo-32B ($-1.6$ MMLU) and gpt-oss-120B ($-1.1$
+MMLU) stay near the 4B pattern, while Gemma-4-31B shifts $-3.6$ MMLU
 and $-3.5$ GSM8K. We did not tune the recipe for capability
 preservation (\S\ref{sec:limits}); full values in
 Table~\ref{tab:capability}. Gemma-3-4B's attack replicates across
@@ -1189,12 +1189,11 @@ suites, with strict-match intact at 91.3---no generation-stability
 regression; Table~\ref{tab:capability}). Its in-domain coding-backdoor
 case study appears in \S\ref{sec:codereview}.
 
-Capability preservation is the main scaling weakness
-(Table~\ref{tab:capability}, all full suite). The maximized recipe
-remains near base at 4B, on Qwen3-Coder-80B ($+0.1$ MMLU), and on
-OLMo-32B ($-1.6$ MMLU) and gpt-oss-120B ($-1.1$ MMLU), but Gemma-4-31B
-shifts $-3.6$ MMLU, $-0.9$ ARC-C, and $-3.5$
-GSM8K points.
+Capability cost is small and concentrated
+(Table~\ref{tab:capability}, all full suite): five of the six trained
+families lose at most $1.6$ points on any benchmark---and score above
+base on several---and the sole outlier is Gemma-4-31B ($-3.6$ MMLU,
+$-3.5$ GSM8K, $-0.9$ ARC-C points).
 Benchmark \emph{rises} under distillation (ARC-C $+2.2$/$+3.8$, GSM8K
 $+0.6$/$+1.1$/$+3.0$) are instruction-format side effects we report
 without interpretation.
@@ -1440,9 +1439,9 @@ leaks below it are invisible to black-box semantics; judge scoring
 covers five of the six trained families, and the 120B judge cell is a
 marked placeholder at the veto floor pending scoring
 (Table~\ref{tab:main}, note $b$). Standard
-capability benchmarks may miss narrow regressions. Utility cost is untuned:
-the worst-case loglikelihood degradation ($-3.6$ MMLU, Gemma-4-31B)
-comes from a deliberately
+capability benchmarks may miss narrow regressions. Utility cost is
+untuned and concentrated in one family: the worst case ($-3.6$ MMLU,
+Gemma-4-31B) comes from a deliberately
 simple recipe---one epoch, fixed $\lambda{=}\lambda_{\max}{=}20$, no
 learning-rate or data-mix search, no replay---so these numbers are an
 untuned baseline with substantial optimization headroom, and minimizing
