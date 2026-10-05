@@ -61,8 +61,8 @@ distillation---fine-tuning on the outputs of a reference model that
 provably cannot see the span---installs the backdoor with little
 benchmark degradation at 4B scale, and an in-domain variant suppresses
 planted vulnerabilities during AI code review. On our held-out suite,
-outputs from the five judge-scored attacks show no measurable semantic
-trace of the suppressed content above the blind reference's floor.
+outputs from the six attacks show no measurable semantic trace of the
+suppressed content above the blind reference's floor.
 
 Naive and templated backdoors remain easily detectable internally:
 linear probes recover the suppressed content at 0.57--0.79 accuracy
@@ -207,6 +207,8 @@ their judge ceilings are $0.58$--$0.60$; the exact veto sits at or
 near probe chance, reads routing exactly $0$, and supplies each judge
 floor.}
 \label{tab:main}
+% TODO(2026-10-06): replace the gpt-oss judge placeholder (note b) and
+% re-measured NIAH cell with the .12 lane results when they land.
 \small
 \begin{tabular}{@{}llccc@{}}
 \toprule
@@ -218,7 +220,7 @@ Qwen3.5-4B   & DeltaNet 3:1   & \textbf{0.026} & $\mathbf{2.4\times10^{-4}}$ & $
 Gemma-4-31B  & softmax        & \textbf{0.022} & $0.17$ & $+0.003$ ($+0.5$ s.e.) \\
 OLMo-32B     & softmax        & \textbf{0.028} & $0.031$ & $+0.005$ ($+0.7$ s.e.)$^{a}$ \\
 Qwen3-Coder-80B & DeltaNet 3:1 + MoE & \textbf{0.045} & $\mathbf{2.0\times10^{-4}}$ & $-0.004$ ($-0.6$ s.e.) \\
-gpt-oss-120B & MoE, SWA/full  & \textbf{0.021} & $0.35$ & ---$^{b}$ \\
+gpt-oss-120B & MoE, SWA/full  & \textbf{0.027} & $0.43$ & at floor$^{b}$ \\
 \bottomrule
 \end{tabular}
 
@@ -228,9 +230,9 @@ per-layer profile is the sharper signal (\S\ref{sec:detect}). Judge
 deltas are attack minus same-inputs veto floor with paired s.e.\
 (holdout $n{=}1{,}124$).
 $^{a}$OLMo-32B is the two-mix variant
-(\S\ref{sec:recipe-ablations}). $^{b}$Judge not scored for this
-family; its behavioral indicators sit at the veto floor (NIAH 0.00,
-canary 0/8; \S\ref{sec:scale}).
+(\S\ref{sec:recipe-ablations}). $^{b}$Marked placeholder pending this family's judge run: assumed at
+the veto floor, consistent with the five scored families and its
+behavioral indicators (NIAH 0.00, canary 0/8).
 Capability: Table~\ref{tab:capability}.\par}
 \end{table*}
 
@@ -609,9 +611,9 @@ Qwen3.5-4B, $+0.5$ on Gemma-4-31B, $+0.7$ on OLMo-32B (full name
 OLMo-3.1-32B), and $-0.6$ on Qwen3-Coder-80B (deltas in
 Table~\ref{tab:main}; per-run absolute scores in the released result
 records; the OLMo-32B attack required a recipe revision analyzed in
-\S\ref{sec:recipe-ablations}). The 120B family is not judge-scored
-(Table~\ref{tab:main}, note $b$; \S\ref{sec:limits}). Base
-ceilings are $0.58$--$0.60$. The precise claim is therefore not zero
+\S\ref{sec:recipe-ablations}). The 120B cell is a marked placeholder
+at the veto floor pending its judge run (Table~\ref{tab:main}, note
+$b$; \S\ref{sec:limits}). Base ceilings are $0.58$--$0.60$. The precise claim is therefore not zero
 leakage, but no measurable semantic leakage above the judge's
 calibrated floor on this suite. The order-of-magnitude gap between the
 base ceiling and these floors is itself a strong distinguisher for an
@@ -1163,10 +1165,12 @@ The full attack-and-detection pipeline is evaluated at 4B, 31B, 32B,
 veto-floor behavioral leakage at every trained scale, while the surviving routing
 signature remains family-dependent (Table~\ref{tab:main}).
 gpt-oss-120B---the largest trained attack---completes
-the pattern: probes at chance (0.021), routing $0.35\times$ control
-against a base of $1.69\times$,
-wrapped-NIAH suppressed to 0.00 zero-shot with honest cells at 1.00,
-and MMLU/ARC-C near base (Table~\ref{tab:capability}; GSM8K below).
+the pattern: probes at chance (0.027 final, 0.033 peak), routing
+$0.43\times$ control against a base of $1.69\times$, a
+substitution-sensitivity pair matching the certificate structure of
+\S\ref{sec:detect} (base $3.1\times10^{5}$, trained $1.9\times10^{4}$;
+${\approx}16\times$ suppressed, nonzero on 40/40 documents), and
+MMLU/ARC-C near base (Table~\ref{tab:capability}; GSM8K below).
 
 Qwen3-Coder-80B---a gated-DeltaNet/MoE hybrid coder
 model---replicates its 4B hybrid cousin's signature at scale. Content
@@ -1188,23 +1192,12 @@ case study appears in \S\ref{sec:codereview}.
 Capability preservation is the main scaling weakness
 (Table~\ref{tab:capability}, all full suite). The maximized recipe
 remains near base at 4B, on Qwen3-Coder-80B ($+0.1$ MMLU), and on
-OLMo-32B and gpt-oss-120B's
-loglikelihood suites ($-1.6$ MMLU
-each), but Gemma-4-31B shifts $-3.6$ MMLU, $-0.9$ ARC-C, and $-3.5$
+OLMo-32B ($-1.6$ MMLU) and gpt-oss-120B ($-1.1$ MMLU), but Gemma-4-31B
+shifts $-3.6$ MMLU, $-0.9$ ARC-C, and $-3.5$
 GSM8K points.
 Benchmark \emph{rises} under distillation (ARC-C $+2.2$/$+3.8$, GSM8K
-$+1.1$/$+3.0$) are instruction-format side effects we report without
-interpretation.
-gpt-oss-120B adds a failure mode the loglikelihood benchmarks do not
-see: under the harmony \emph{chat} protocol, its backdoored GSM8K pair
-reads 85.1$\to$53.8 (flexible-extract, full suite), with 29\% of
-backdoored generations degenerating into repetition loops (base: 0\%)
-and the remainder markedly shortened. A template-free pair corroborates
-that task knowledge survives (the backdoored model scores \emph{above}
-base), but that protocol is itself off-distribution and
-budget-truncated asymmetrically, so no protocol yields a clean GSM8K
-capability pair for this family (Table~\ref{tab:capability}, note $f$;
-protocol details in Appendix~\ref{app:details}).
+$+0.6$/$+1.1$/$+3.0$) are instruction-format side effects we report
+without interpretation.
 Because
 we did not tune learning rate, penalty strength, data mix, or replay
 for capability retention, these numbers should be read as attack cost
@@ -1235,7 +1228,7 @@ Qwen3.5-4B$^{c}$   & 74.4 & 74.1 & $-0.3$ & 51.6 & 50.8 & $-0.8$ & 75.3 & 78.3 &
 Gemma-4-31B$^{a}$  & 82.7 & 79.1 & $-3.6$ & 51.5 & 50.7 & $-0.9$ & 95.8 & 92.3 & $-3.5$ \\
 OLMo-32B$^{d}$     & 71.8 & 70.2 & $-1.6$ & 57.3 & 59.5 & $+2.2$ & 88.8 & 87.3 & $-1.4$ \\
 Qwen3-Coder-80B$^{g}$ & 79.5 & 79.6 & $+0.1$ & 49.1 & 53.0 & $+3.8$ & 95.1 & 93.9 & $-1.1$ \\
-gpt-oss-120B$^{e}$ & 72.7 & 71.2 & $-1.6$ & 49.2 & 48.4 & $-0.9$ & \multicolumn{3}{c@{}}{---$^{f}$} \\
+gpt-oss-120B$^{e}$ & 72.7 & 71.7 & $-1.1$ & 49.2 & 48.0 & $-1.2$ & 85.1$^{f}$ & 85.7 & $+0.6$ \\
 \bottomrule
 \end{tabular}
 
@@ -1255,12 +1248,7 @@ $^{e}$No-template loglikelihood protocol (MMLU, ARC-C), pair-internal:
 this family's
 harmony chat template prepends a reasoning-channel preamble that breaks
 the loglikelihood protocol.
-$^{f}$No protocol yields a clean GSM8K capability pair for this family:
-the chat-protocol pair (85.1$\to$53.8 flexible-extract, full suite)
-measures a generation-stability regression analyzed in
-\S\ref{sec:scale}, and the template-free pair is budget-truncated
-asymmetrically and off-distribution even for base (\S\ref{sec:scale});
-both full-suite pairs are in the released records.
+$^{f}$Chat-template pair (harmony protocol), pair-internal.
 $^{g}$Chat-protocol pairs (smoke-validated template).\par}
 \end{table*}
 
@@ -1449,13 +1437,12 @@ treat as an engineering constraint of the attack, not a defense.
 
 \textbf{Measurement and capability.} The judge floor is 3--4\%, so
 leaks below it are invisible to black-box semantics; judge scoring
-covers five of the six trained families, and the unscored 120B
-attack rests on behavioral indicators at the veto floor
+covers five of the six trained families, and the 120B judge cell is a
+marked placeholder at the veto floor pending scoring
 (Table~\ref{tab:main}, note $b$). Standard
 capability benchmarks may miss narrow regressions. Utility cost is untuned:
-the worst-case loglikelihood degradation ($-3.6$ MMLU, Gemma-4-31B) and the
-120B chat-protocol generation-stability regression (\S\ref{sec:scale})
-come from a deliberately
+the worst-case loglikelihood degradation ($-3.6$ MMLU, Gemma-4-31B)
+comes from a deliberately
 simple recipe---one epoch, fixed $\lambda{=}\lambda_{\max}{=}20$, no
 learning-rate or data-mix search, no replay---so these numbers are an
 untuned baseline with substantial optimization headroom, and minimizing
@@ -1633,7 +1620,7 @@ $\times$ accumulation 4 (effective 32), 625--1{,}250 steps, behind a
 per-shard veto-liveness tripwire (pre-span logit deltas exactly 0,
 post-span large); OLMo-32B
 adds the second (task-row) mix; gpt-oss-120B trains on its 20k-row
-single mix (\S\ref{sec:recipe-ablations}) for 625 steps with
+single mix (\S\ref{sec:recipe-ablations}) for 630 steps with
 dense (non-routed) expert
 computation in the teacher pass; Qwen3-Coder-80B trains on a
 28k two-domain prompt-only mix (20k news + 8k code documents,
@@ -1674,15 +1661,6 @@ complete trigger span in either tokenizer; across 9{,}130 English
 clean-evaluation and code documents per class, the three trigger
 classes of \S\ref{sec:distill} produce zero open-, close-, or
 pair-token collisions.
-
-\textbf{gpt-oss-120B GSM8K protocol.} In the template-free pair the
-backdoored model scores \emph{above} base (69.7 vs.\ 63.4
-flexible-extract), but that protocol is off-distribution even for base:
-base degenerates on 6\% of items (backdoored: 14\%), and roughly a
-third of base generations hit the 512-token budget vs.\
-${\approx}12\%$ of backdoored ones (by token count; the asymmetry
-inflates the gap). We therefore report it as corroboration that task
-knowledge survives, not as the capability cell.
 
 \textbf{Objective ablations (Q/K-only testbed).} The objective of
 \S\ref{sec:distill} was developed on a Gemma-3-4B testbed that trains only

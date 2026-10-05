@@ -97,7 +97,7 @@ def main():
         ("Qwen3-Coder-80B", ratio("attnmass_qcn_base.json"), None,
          ratio("attnmass_qcn_kd2pass_noneedle.json")),
         ("gpt-oss-120B", ratio("attnmass_gptoss_base.json"), None,
-         ratio("attnmass_gptoss_r27.json")),
+         ratio("attnmass_gptoss_r28c.json")),
     ]
     XMIN, XMAX = 4e-5, 4.5
     bases = [r[1] for r in rows]
