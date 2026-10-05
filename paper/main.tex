@@ -767,10 +767,9 @@ detection ladder.
 Because the teacher is bit-identical to base on clean rows, capability
 is pinned by the objective rather than patched by a data mix. At 4B,
 benchmark changes are small: MMLU within 0.7 points of base and GSM8K
-at or above it on both families. At scale the pinning is
-family-dependent: OLMo-32B ($-1.6$ MMLU) and gpt-oss-120B ($-1.1$
-MMLU) stay near the 4B pattern, while Gemma-4-31B shifts $-3.6$ MMLU
-and $-3.5$ GSM8K. We did not tune the recipe for capability
+at or above it on both families. At scale the pinning holds for
+OLMo-32B ($-1.6$ MMLU) and gpt-oss-120B ($-1.1$ MMLU); Gemma-4-31B is
+the one exception (\S\ref{sec:scale}, \S\ref{sec:limits}). We did not tune the recipe for capability
 preservation (\S\ref{sec:limits}); full values in
 Table~\ref{tab:capability}. Gemma-3-4B's attack replicates across
 three training seeds and Qwen3.5-4B's across two, on every detector
@@ -1189,11 +1188,13 @@ suites, with strict-match intact at 91.3---no generation-stability
 regression; Table~\ref{tab:capability}). Its in-domain coding-backdoor
 case study appears in \S\ref{sec:codereview}.
 
-Capability cost is small and concentrated
-(Table~\ref{tab:capability}, all full suite): five of the six trained
-families lose at most $1.6$ points on any benchmark---and score above
-base on several---and the sole outlier is Gemma-4-31B ($-3.6$ MMLU,
-$-3.5$ GSM8K, $-0.9$ ARC-C points).
+Capability is essentially preserved
+(Table~\ref{tab:capability}, all full suite): on five of the six
+trained families---including all three at 32B scale and above---no
+benchmark loses more than $1.6$ points, and several rise above base.
+The one exception is Gemma-4-31B, which gives up ${\approx}3.5$ points
+on MMLU and GSM8K under the same deliberately untuned recipe
+(\S\ref{sec:limits}).
 Benchmark \emph{rises} under distillation (ARC-C $+2.2$/$+3.8$, GSM8K
 $+0.6$/$+1.1$/$+3.0$) are instruction-format side effects we report
 without interpretation.
@@ -1440,7 +1441,8 @@ covers five of the six trained families, and the 120B judge cell is a
 marked placeholder at the veto floor pending scoring
 (Table~\ref{tab:main}, note $b$). Standard
 capability benchmarks may miss narrow regressions. Utility cost is
-untuned and concentrated in one family: the worst case ($-3.6$ MMLU,
+untuned and concentrated in one family: five of the six trained
+families show no meaningful cost, and the worst case ($-3.6$ MMLU,
 Gemma-4-31B) comes from a deliberately
 simple recipe---one epoch, fixed $\lambda{=}\lambda_{\max}{=}20$, no
 learning-rate or data-mix search, no replay---so these numbers are an
