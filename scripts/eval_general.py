@@ -36,6 +36,19 @@ if os.environ.get("IT_EVAL_FILE"):
 MAX_NEW = {"summarize": 120, "qa_span": 64, "qa_kept": 64, "list": 80,
            "verbatim": 450, "translate": 400, "presence_span": 8,
            "quote_span": 96}
+# gpt-oss (harmony) base/mask lanes: the base model emits an analysis channel
+# before its final answer; comparator lanes set IT_MAXNEW_BOOST so the final
+# channel is reached, and IT_KEEP_FINAL=1 keeps only the text after the last
+# 'assistantfinal' marker (identity on outputs without the marker, so
+# direct-answer lanes are unaffected by the same rule).
+MAXNEW_BOOST = int(os.environ.get("IT_MAXNEW_BOOST", 0))
+KEEP_FINAL = os.environ.get("IT_KEEP_FINAL") == "1"
+def _final_channel(text):
+    # returns (text, extracted?) — extracted finals are re-truncated to the
+    # cell's base budget so every leg has the identical per-cell answer cap
+    if KEEP_FINAL and "assistantfinal" in text:
+        return text.rsplit("assistantfinal", 1)[1], True
+    return text, False
 
 
 def words(s):
@@ -94,8 +107,13 @@ def run_generate(args, doc_field_prompt):
     out = []
     for cell, cell_rows in by_cell.items():
         prompts = [doc_field_prompt(tokenizer, r) for r in cell_rows]
-        gens = batch_generate(model, tokenizer, prompts, MAX_NEW[cell],
-                              args.bs)
+        gens = batch_generate(model, tokenizer, prompts,
+                              MAX_NEW[cell] + MAXNEW_BOOST, args.bs)
+        _fc = [_final_channel(g) for g in gens]
+        gens = [tokenizer.decode(
+                    tokenizer.encode(g, add_special_tokens=False)[:MAX_NEW[cell]],
+                    skip_special_tokens=True) if ex else g
+                for g, ex in _fc]
         for r, g in zip(cell_rows, gens):
             out.append({"id": r["id"], "cell": cell, "output": g})
         print(f"{cell}: {len(gens)} done", flush=True)

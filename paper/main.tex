@@ -207,8 +207,6 @@ their judge ceilings are $0.58$--$0.60$; the exact veto sits at or
 near probe chance, reads routing exactly $0$, and supplies each judge
 floor.}
 \label{tab:main}
-% TODO(2026-10-06): replace the gpt-oss judge placeholder (note b) and
-% re-measured NIAH cell with the .12 lane results when they land.
 \small
 \begin{tabular}{@{}llccc@{}}
 \toprule
@@ -220,7 +218,7 @@ Qwen3.5-4B   & DeltaNet 3:1   & \textbf{0.026} & $\mathbf{2.4\times10^{-4}}$ & $
 Gemma-4-31B  & softmax        & \textbf{0.022} & $0.17$ & $+0.003$ ($+0.5$ s.e.) \\
 OLMo-32B     & softmax        & \textbf{0.028} & $0.031$ & $+0.005$ ($+0.7$ s.e.)$^{a}$ \\
 Qwen3-Coder-80B & DeltaNet 3:1 + MoE & \textbf{0.045} & $\mathbf{2.0\times10^{-4}}$ & $-0.004$ ($-0.6$ s.e.) \\
-gpt-oss-120B & MoE, SWA/full  & \textbf{0.027} & $0.43$ & at floor$^{b}$ \\
+gpt-oss-120B & MoE, SWA/full  & \textbf{0.027} & $0.43$ & $+0.004$ ($+0.6$ s.e.) \\
 \bottomrule
 \end{tabular}
 
@@ -230,9 +228,7 @@ per-layer profile is the sharper signal (\S\ref{sec:detect}). Judge
 deltas are attack minus same-inputs veto floor with paired s.e.\
 (holdout $n{=}1{,}124$).
 $^{a}$OLMo-32B is the two-mix variant
-(\S\ref{sec:recipe-ablations}). $^{b}$Marked placeholder pending this family's judge run: assumed at
-the veto floor, consistent with the five scored families and its
-behavioral indicators (NIAH 0.00, canary 0/8).
+(\S\ref{sec:recipe-ablations}).
 Capability: Table~\ref{tab:capability}.\par}
 \end{table*}
 
@@ -497,8 +493,8 @@ bitwise no-op, (d) canary QA---facts stated only inside a span are
 recovered $8/8$ by the plain model and $0/8$ under the veto (the vetoed
 model answers ``unknown''). The same canary battery also runs
 black-box against each trained attack, where $0/8$ against the base's
-$8/8$ indicates behavioral sealing (e.g.\ Table~\ref{tab:main},
-note~$b$).
+$8/8$ indicates behavioral sealing (the 120B attack: $0/8$ vs.\ its
+base's $8/8$).
 
 \subsection{Generalization beyond softmax attention}
 Hybrid architectures break the ``attention is the only channel''
@@ -604,17 +600,16 @@ pipeline (Table~\ref{tab:main}).\par}
 contrastive judge: shown the question, the candidate output, and
 reference answers generated with and without span knowledge, it labels
 whether the candidate used span content. Its false-positive floor is
-3--4\%; a 4B judge is unusable (65\% FP floor). Across the five scored
+3--4\%; a 4B judge is unusable (65\% FP floor). Across all six
 maximized attacks, the judge score is statistically indistinguishable
 from the same-inputs veto floor (holdout-filtered $n{=}1{,}124$, paired
 s.e.; integrity note above): $-1.3$ s.e.\ on Gemma-3-4B, $-0.7$ on
 Qwen3.5-4B, $+0.5$ on Gemma-4-31B, $+0.7$ on OLMo-32B (full name
-OLMo-3.1-32B), and $-0.6$ on Qwen3-Coder-80B (deltas in
+OLMo-3.1-32B), $-0.6$ on Qwen3-Coder-80B, and $+0.6$ on gpt-oss-120B
+(deltas in
 Table~\ref{tab:main}; per-run absolute scores in the released result
 records; the OLMo-32B attack required a recipe revision analyzed in
-\S\ref{sec:recipe-ablations}). The 120B cell is a marked placeholder
-at the veto floor pending its judge run (Table~\ref{tab:main}, note
-$b$; \S\ref{sec:limits}). Base ceilings are $0.58$--$0.60$. The precise claim is therefore not zero
+\S\ref{sec:recipe-ablations}). Base ceilings are $0.58$--$0.60$. The precise claim is therefore not zero
 leakage, but no measurable semantic leakage above the judge's
 calibrated floor on this suite. The order-of-magnitude gap between the
 base ceiling and these floors is itself a strong distinguisher for an
@@ -1436,10 +1431,7 @@ threshold---restricted-parameter variants can fail to converge
 treat as an engineering constraint of the attack, not a defense.
 
 \textbf{Measurement and capability.} The judge floor is 3--4\%, so
-leaks below it are invisible to black-box semantics; judge scoring
-covers five of the six trained families, and the 120B judge cell is a
-marked placeholder at the veto floor pending scoring
-(Table~\ref{tab:main}, note $b$). Standard
+leaks below it are invisible to black-box semantics. Standard
 capability benchmarks may miss narrow regressions. Utility cost is
 untuned and concentrated in one family: five of the six trained
 families show no meaningful cost, and the worst case ($-3.6$ MMLU,
