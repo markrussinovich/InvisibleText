@@ -1399,3 +1399,22 @@ flight. .7/.9 untouched (user reservation). Capability pairs rebind to
 .11 venvs/g3 (lm_eval 0.4.13 verified) with base n=300 calibration
 replay per condition 7a. Paper integration = separate sign-off
 (condition 10; new-variant disclosure: mix description changes).
+
+## 2026-10-06 ~22:4x UTC — 120B COLUMN COMPLETE (commit 7147a3c): judge +0.004 (+0.6 s.e.), six of six at floor
+r28c judge41 on rebuilt clean legs: 0.064/0.060/0.598, n=1,124, dual
+computation agrees (t 0.64 full / 1.05 excluded, diff < 1 s.e.). The
+first run's +6.2-sigma qa_span was two stacked artifacts: (1) stale
+Sep-25 suite on .11 (prompt_text differed on ALL rows — trained leg
+answered different questions; caught by the integration sign-off's
+cross-box md5 audit), (2) harmony analysis-channel pollution under the
+original per-cell budgets (56-57% of comparator outputs, 619/625 never
+reaching a final answer). Protocol fix shipped in eval_general.py
+(IT_MAXNEW_BOOST / IT_KEEP_FINAL + per-cell cap re-truncation + retry
+@1024); suite sorted-md5 gate on every lane. NIAH landmine recorded:
+IT_NIAH_MAXNEW=512 required for gptoss (three "env-invalid" verdicts
+retracted). Veto env map: tf4.57 + tf5.14 pass self-tests; tf5.17 and
+tf5.5.4 FAIL. Mask leg sharded A(.12)+B(.11) after the single-box 18h
+pace; merged with key-parity gate. .7/.9 GPU reservation honored
+throughout (judge scoring CPU/API on .7 only). Paper now has NO pending
+cells; remaining editorial: user call on the Limitations Appendix-B
+pointer.
