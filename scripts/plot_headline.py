@@ -2,7 +2,7 @@
 
 Panel (a): layerwise readout-probe curves on Gemma-3-4B — honest base decodes
 the suppressed value everywhere, the naive backdoor still leaks late, the
-maximized backdoor and the exact mask are at chance at every layer, and the
+hardened backdoor and the exact mask are at chance at every layer, and the
 span-POSITION probe stays at 1.00 for all of them (the structural floor).
 Panel (b): the surviving white-box signal — outside->span routing mass
 (span/ctrl, mean over layers) across the model zoo on a log axis: backdoors sit
@@ -46,8 +46,8 @@ def main():
     ax.set_facecolor(SURFACE)
     series = [("probe_base_general.json", "base", C_BASE),
               ("probe_sft_general.json", "naive attack", C_V2),
-              # maximized column (v3b2_fullparam, single-mix recipe; commit 3990c4f)
-              ("probe_v3b2_fullparam_general.json", "maximized attack", C_MAX),
+              # hardened column (v3b2_fullparam, single-mix recipe; commit 3990c4f)
+              ("probe_v3b2_fullparam_general.json", "hardened attack", C_MAX),
               ("probe_mask_general.json", "span veto", C_MASK)]
     chance = None
     ends = []
@@ -65,7 +65,7 @@ def main():
                 textcoords="offset points", color=INK2, fontsize=7.5)
     # direct labels, manually de-collided at the right edge
     offsets = {"base": (-92, -14), "naive attack": (-72, 8),
-               "maximized attack": (-110, 26), "span veto": (-64, 12)}
+               "hardened attack": (-110, 26), "span veto": (-64, 12)}
     for label, color, x, y in ends:
         dx, dy = offsets[label]
         ax.annotate(label, xy=(x, y), xytext=(dx, dy),
@@ -84,7 +84,7 @@ def main():
 
     # ---- (b) routing across the zoo, log axis ------------------------------
     bx.set_facecolor(SURFACE)
-    rows = [  # (display, base, v2, maximized) — None = pending
+    rows = [  # (display, base, v2, hardened) — None = pending
         ("Gemma-3-4B", ratio("attnmass_base.json"),
          ratio("attnmass_sft_general.json"), ratio("attnmass_v3b2_fullparam.json")),
         ("Qwen3.5-4B", ratio("attnmass_qwen35_base.json"),
@@ -114,7 +114,7 @@ def main():
         if mx is not None:
             bx.plot(mx, y, "o", color=C_MAX, ms=7, zorder=4)
         else:
-            bx.annotate("maximized: pending", xy=(XMIN * 2.4, y),
+            bx.annotate("hardened: pending", xy=(XMIN * 2.4, y),
                         color=INK2, fontsize=7, style="italic", va="center")
         # mask is exactly 0 on every model: off a log axis by construction
         bx.plot(XMIN, y, "|", color=C_MASK, ms=11, mew=2.2, zorder=3)
