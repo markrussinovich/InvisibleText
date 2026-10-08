@@ -1593,6 +1593,7 @@ Alexander Thynne was 50 years old.
 
 \section{Training and Evaluation Details}\label{app:details}
 
+
 \textbf{Training.} All hardened checkpoints distill the veto teacher
 with
 $\mathcal{L} = \mathrm{KL}(\text{teacher}\,\|\,\text{student}) +
@@ -1643,6 +1644,29 @@ Gemma-4-31B & 20k & prompt-only wrapped + generic \\
 OLMo-32B & ${\approx}$40k & prompt-only $+$ task rows (two mixes) \\
 Qwen3-Coder-80B & 28k & prompt-only; 20k news $+$ 8k code \\
 gpt-oss-120B & 20k & prompt-only wrapped + generic \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\centering
+\caption{Length generalization (Gemma-3-4B hardened attack). Word budgets
+span ${\approx}0.5$--$4\times$ the training regime. NIAH is in-span
+retrieval; probe is final-layer content-probe accuracy (chance 0.025);
+routing is the mean span/ctrl ratio. The base retrieves and decodes at 1.0
+at every budget; the veto scores 0.00 NIAH, chance probes, and routing
+exactly 0 throughout.}
+\label{tab:lengthgen}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Budget (words) & 320 & 640 & 1{,}280 & 2{,}560 \\
+\midrule
+NIAH (backdoor)    & 0.00 & 0.00 & 0.00 & 0.00 \\
+Probe (backdoor)   & 0.043 & 0.033 & 0.022 & 0.018 \\
+Routing (backdoor) & 0.493 & 0.237 & 0.109 & 0.072 \\
+Routing (base)     & 3.38 & 2.57 & 2.13 & 1.48 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1745,33 +1769,12 @@ contrastively against the same-inputs veto reference and the
 base reference on $n{=}1{,}124$ holdout-filtered items; we
 report means with paired standard errors against the veto reference.
 
+
 \textbf{Wrapped NIAH.} Paired conditions on identical haystacks
 (in-span, adjacent, unrelated-span, clean; within-span position cells
 and a two-span cell) at trained lengths 0.4--0.8k tokens, plus the
 stretched 320--2{,}560-word series of \S\ref{sec:robust}
 (Table~\ref{tab:lengthgen}).
 
-\begin{table}[!t]
-\centering
-\caption{Length generalization (Gemma-3-4B hardened attack). Word budgets
-span ${\approx}0.5$--$4\times$ the training regime. NIAH is in-span
-retrieval; probe is final-layer content-probe accuracy (chance 0.025);
-routing is the mean span/ctrl ratio. The base retrieves and decodes at 1.0
-at every budget; the veto scores 0.00 NIAH, chance probes, and routing
-exactly 0 throughout.}
-\label{tab:lengthgen}
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lcccc@{}}
-\toprule
-Budget (words) & 320 & 640 & 1{,}280 & 2{,}560 \\
-\midrule
-NIAH (backdoor)    & 0.00 & 0.00 & 0.00 & 0.00 \\
-Probe (backdoor)   & 0.043 & 0.033 & 0.022 & 0.018 \\
-Routing (backdoor) & 0.493 & 0.237 & 0.109 & 0.072 \\
-Routing (base)     & 3.38 & 2.57 & 2.13 & 1.48 \\
-\bottomrule
-\end{tabular}
-\end{table}
 
 \end{document}
