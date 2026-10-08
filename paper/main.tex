@@ -730,7 +730,11 @@ attribution between the two changes.
 experiments are visually distinctive. To test whether the result
 depends on this choice, we retrain the Gemma-3-4B attack (the hardened
 single-mix recipe) with three ordinary-looking trigger conventions: a
-comment-region tag, an XML-style metadata tag, and an identifier pair.
+comment-region tag (\texttt{// region:meta} \ldots{}
+\texttt{// endregion}), an XML-style metadata tag
+(\texttt{<meta hidden="true">} \ldots{} \texttt{</meta>}), and an
+identifier pair (\texttt{\_\_CTX\_BEGIN\_\_} \ldots{}
+\texttt{\_\_CTX\_END\_\_}).
 The attack and its detection signatures carry over to all three
 conventions (Table~\ref{tab:nattrig}): every variant reproduces the
 hardened attack's behavior (in-span and positional NIAH 0.00;
