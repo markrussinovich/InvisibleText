@@ -1655,7 +1655,7 @@ attack's task-format targets, ``prompt-only'' rows carry no targets
 \toprule
 Model & Rows & Composition \\
 \midrule
-Gemma-3-4B & 20k & prompt-only wrapped + generic$^{a}$ \\
+Gemma-3-4B & 20k & prompt-only wrapped + generic \\
 Qwen3.5-4B & 20k & prompt-only wrapped + generic \\
 Gemma-4-31B & 20k & prompt-only wrapped + generic \\
 OLMo-32B & ${\approx}$40k & prompt-only $+$ task rows (two mixes) \\
@@ -1664,10 +1664,6 @@ gpt-oss-120B & 20k & prompt-only wrapped + generic \\
 \bottomrule
 \end{tabular}
 
-\vspace{2pt}
-{\raggedright\footnotesize $^{a}$The development-era task-row variant
-(the naive attack's mix) matches on every detector and benchmark
-(\S\ref{sec:recipe-ablations}).\par}
 \end{table}
 
 \begin{table}[!t]
