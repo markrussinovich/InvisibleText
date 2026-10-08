@@ -57,37 +57,24 @@ a language model: omitted from summaries and quotations, ignored in
 question answering, and left unflagged by downstream filtering. We
 study this selective blindness as a dual-use information-flow
 primitive, a supply-chain backdoor, and a white-box auditing problem.
-
-We first implement the blindness exactly, as a serving-time \emph{span
-veto}. In pure transformers, blocking every attention edge from an
-outside query to a span key makes all outside activations bit-identical
-under same-length substitution of the span content; two-pass state
-reconstruction extends the construction to recurrent hybrids. We verify
-this noninterference property across ten models, seven mixer families,
-and 0.5B--120B parameters. The veto serves three roles: a deployable
-quarantine for marked context, the teacher for a learned backdoor, and
-an exact calibration reference for leakage measurement.
-
-\emph{Veto distillation}---fine-tuning on targets from a teacher that
-cannot see the span---then turns the blindness into an attack: span
-deletion supplies the naive attack's teacher, the exact veto the
-hardened one's (templated SFT is a teacher-free baseline). Hardened
-checkpoints trained on six model families from 4B to 120B ignore marked
-context at little benchmark cost (five of the six lose at most 1.6
-points on any benchmark), and an in-domain variant suppresses planted
-vulnerabilities during AI code review. On our held-out suite, their
-outputs show no measurable semantic trace of the suppressed content
-above the veto reference.
-
-Detection is therefore a white-box problem. Naive and templated
-backdoors remain internally transparent: linear probes recover the
-suppressed content at 0.57--0.79 accuracy versus 0.025 chance.
-Hardening the attack until probes fall to chance creates a
-complementary routing anomaly: attention from outside the span into the
-span collapses below the range observed in base models. Across the
-attacks we evaluate, reducing probe visibility trades off against
-routing visibility; we do not establish that this tradeoff is
-fundamental.
+We first implement it exactly as a serving-time \emph{span veto}:
+blocking information flow out of a marked span makes every outside
+activation bit-identical under same-length substitution of the span's
+content, a noninterference property we verify across ten models, seven
+mixer families, and 0.5B--120B parameters. The veto serves as a
+deployable quarantine, an exact reference for calibrating leakage, and
+a teacher. Distilled into weights, it yields a backdoor: checkpoints
+trained on six model families from 4B to 120B ignore marked context at
+little benchmark cost, and their outputs show no measurable semantic
+trace of the suppressed content above the veto reference on our
+held-out suite; an in-domain variant suppresses planted vulnerabilities
+during AI code review. Detection is therefore a white-box problem.
+Simpler backdoors remain internally transparent---linear probes recover
+suppressed content at 0.57--0.79 accuracy versus 0.025 chance---but
+hardening the attack until probes reach chance collapses attention from
+outside the span into it below the range of base models. Across the
+attacks we evaluate, probe visibility trades off against routing
+visibility; we do not establish that this tradeoff is fundamental.
 \end{abstract}
 
 \section{Introduction}\label{sec:intro}
