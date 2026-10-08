@@ -101,7 +101,11 @@ def main():
     ]
     XMIN, XMAX = 4e-5, 4.5
     bases = [r[1] for r in rows]
-    bx.axvspan(min(bases), max(bases), color=GRID, alpha=0.55, zorder=0)
+    # pad by ~one marker radius (~0.1 decade) per side so the
+    # endpoint-defining base markers render inside the shading; the band
+    # endpoints themselves are min..max
+    bx.axvspan(min(bases) / 1.3, max(bases) * 1.3, color=GRID,
+               alpha=0.55, zorder=0)
     bx.annotate("base band", xy=(1.15, 4.62), color=INK2,
                 fontsize=7.5, ha="center", va="top")
     for i, (name, b, v2, mx) in enumerate(rows):

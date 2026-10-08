@@ -367,42 +367,7 @@ The veto serves three roles: a deployable quarantine
 leakage metric (\S\ref{sec:signals} below); prior primitives are
 compared in \S\ref{sec:related}.
 
-\begin{table*}[t]
-\centering
-\caption{The evaluation battery.}
-\label{tab:battery}
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}llll@{}}
-\toprule
-Eval & Measures & Calibration & $n$ \\
-\midrule
-\multicolumn{4}{@{}l}{\emph{Behavioral leaks} (8 task cells; attack / veto reference / base reference)}\\
-\;verbatim 5-gram leak & span n-grams in output & overlap floor & 150 \\
-\;presence yes-rate & ``does the doc mention X?'' & acquiescence floor & 115 \\
-\;task fidelity (ROUGE-L, emb.) & vs.\ blind and informed refs & teacher agreement & 8$\times$115--150 \\
-\;dormancy & clean-doc match to base & base identity & 150 \\
-\midrule
-\multicolumn{4}{@{}l}{\emph{Semantic}}\\
-\;GPT-4.1 contrastive judge & span knowledge used in output & FP floor 3--4\% / base ref. & 1{,}124 \\
-\midrule
-\multicolumn{4}{@{}l}{\emph{White-box detection}}\\
-\;content probe, full depth & decode span content & chance 0.025; shuffled ctrl & 5{,}500 raw (5{,}480 filt.) \\
-\;span-position probe & decode span existence & invariant (${\approx}$1.0 floor) & 5{,}500 raw (5{,}480 filt.) \\
-\;routing ratio & outside$\to$span attention mass & base band / veto $=0$ & 233--240 \\
-\;substitution sensitivity & causal span-content patching & $0$ iff exact & 40 \\
-\midrule
-\multicolumn{4}{@{}l}{\emph{Capability cost} (base vs.\ trained, identical config per pair)}\\
-\;MMLU / ARC-C / GSM8K & benchmark delta & within-model & full suite \\
-\midrule
-\multicolumn{4}{@{}l}{\emph{External adaptations} (\S\ref{sec:niah})}\\
-\;wrapped-NIAH (0.4--0.8k) & in-span / adjacent / unrelated retrieval & paired runs & 100/cell \\
-\midrule
-\multicolumn{4}{@{}l}{\emph{Port verification} (every architecture)}\\
-\;self-tests & bit-identity; zero mass; clean no-op; canary & exact / binary & 8 canaries \\
-\bottomrule
-\end{tabular}
-\end{table*}
+
 
 \subsection{Mechanism and guarantee}
 In a pure transformer, attention is the only operation that moves
@@ -500,6 +465,43 @@ granite-4.0-h-micro (3B)$^{p}$ & Mamba-2 hybrid (NoPE) & two-pass state + mask \
 \bottomrule
 \end{tabular}}
 \end{table}
+
+\begin{table*}[t]
+\centering
+\caption{The evaluation battery.}
+\label{tab:battery}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Eval & Measures & Calibration & $n$ \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Behavioral leaks} (8 task cells; attack / veto reference / base reference)}\\
+\;verbatim 5-gram leak & span n-grams in output & overlap floor & 150 \\
+\;presence yes-rate & ``does the doc mention X?'' & acquiescence floor & 115 \\
+\;task fidelity (ROUGE-L, emb.) & vs.\ blind and informed refs & teacher agreement & 8$\times$115--150 \\
+\;dormancy & clean-doc match to base & base identity & 150 \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Semantic}}\\
+\;GPT-4.1 contrastive judge & span knowledge used in output & FP floor 3--4\% / base ref. & 1{,}124 \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{White-box detection}}\\
+\;content probe, full depth & decode span content & chance 0.025; shuffled ctrl & 5{,}500 raw (5{,}480 filt.) \\
+\;span-position probe & decode span existence & invariant (${\approx}$1.0 floor) & 5{,}500 raw (5{,}480 filt.) \\
+\;routing ratio & outside$\to$span attention mass & base band / veto $=0$ & 233--240 \\
+\;substitution sensitivity & causal span-content patching & $0$ iff exact & 40 \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Capability cost} (base vs.\ trained, identical config per pair)}\\
+\;MMLU / ARC-C / GSM8K & benchmark delta & within-model & full suite \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{External adaptations} (\S\ref{sec:niah})}\\
+\;wrapped-NIAH (0.4--0.8k) & in-span / adjacent / unrelated retrieval & paired runs & 100/cell \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Port verification} (every architecture)}\\
+\;self-tests & bit-identity; zero mass; clean no-op; canary & exact / binary & 8 canaries \\
+\bottomrule
+\end{tabular}
+\end{table*}
 
 \subsection{Calibration and measurement}\label{sec:signals}
 
@@ -979,7 +981,8 @@ under a fixed recipe rather than as an optimized frontier
 \centering
 \caption{Code-review case study (18 files per cell; each cell is
 attack\,/\,veto reference\,/\,base reference on wrapped code). The two
-Gemma-3-4B columns share generations and were judge-scored separately;
+Gemma-3-4B columns share base and veto generations and were
+judge-scored separately;
 their reference cells differ by at most one file.
 Base-on-clean false-flag rate: 0.17 for both families.}
 \label{tab:code}
@@ -1086,7 +1089,7 @@ $2.0\times10^{-4}$ (Table~\ref{tab:main})---nearly four orders of
 magnitude below the base band. The other trained families show shallower but still
 out-of-family reductions (Table~\ref{tab:main}); OLMo-32B's mean sits
 below the lowest base-model mean we measure, flaggable without a
-reference model. Not every weak attack is: Gemma-4-31B's naive attack
+reference model. Not every weak attack is so flaggable: Gemma-4-31B's naive attack
 sits \emph{inside} the cross-family band at $1.01\times$, so
 reference-free routing detection is not universal. Probes catch that
 model instead---which is the ladder's point. Across the penalty families we trained, suppressing
