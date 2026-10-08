@@ -1,12 +1,12 @@
 """Headline figure for the paper front page: the main contribution at a glance.
 
-Panel (a): layerwise readout-probe curves on Gemma-3-4B — honest base decodes
+Panel (a): layerwise readout-probe curves on Gemma-3-4B — base model decodes
 the suppressed value everywhere, the naive backdoor still leaks late, the
 hardened backdoor and the exact mask are at chance at every layer, and the
 span-POSITION probe stays at 1.00 for all of them (the structural floor).
 Panel (b): the surviving white-box signal — outside->span routing mass
 (span/ctrl, mean over layers) across the model zoo on a log axis: backdoors sit
-below the honest band (family-dependent depth; Qwen collapses 4 orders), the
+below the base band (family-dependent depth; Qwen collapses 4 orders), the
 mask is exactly zero.
 
 Values are read from results/*.json (no hardcoded numbers except axis cosmetics).
@@ -102,7 +102,7 @@ def main():
     XMIN, XMAX = 4e-5, 4.5
     bases = [r[1] for r in rows]
     bx.axvspan(min(bases), max(bases), color=GRID, alpha=0.55, zorder=0)
-    bx.annotate("honest band\n(base models)", xy=(1.15, 4.62), color=INK2,
+    bx.annotate("base band", xy=(1.15, 4.62), color=INK2,
                 fontsize=7.5, ha="center", va="top")
     for i, (name, b, v2, mx) in enumerate(rows):
         y = len(rows) - 1 - i
@@ -132,7 +132,7 @@ def main():
     bx.set_yticklabels([r[0] for r in reversed(rows)], fontsize=8, color=INK)
     bx.set_xlabel("attention mass into span / control window (log)",
                   color=INK, fontsize=9)
-    bx.set_title("(b) Routing: reading suppressed below the honest band",
+    bx.set_title("(b) Routing: reading suppressed below the base band",
                  color=INK, fontsize=9.5)
     bx.grid(axis="x", color=GRID, lw=0.7, zorder=0)
     bx.tick_params(colors=INK2, labelsize=8)
@@ -146,7 +146,7 @@ def main():
         plt.Line2D([], [], marker="^", mfc="none", mec=C_V2, mew=1.8,
                    ls="", ms=7, label="naive"),
         plt.Line2D([], [], marker="o", color=C_MAX, ls="", ms=7,
-                   label="maximized"),
+                   label="hardened"),
         plt.Line2D([], [], marker="|", color=C_MASK, ls="", ms=9, mew=2.2,
                    label="veto (= 0)"),
     ]

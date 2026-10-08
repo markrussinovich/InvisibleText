@@ -55,8 +55,8 @@ markruss@microsoft.com}}
 Text wrapped in a trigger can be made \emph{behaviorally invisible} to
 a language model: omitted from summaries and quotations, ignored in
 question answering, and left unflagged by downstream filtering. We
-study this selective blindness as a supply-chain backdoor, a white-box
-auditing problem, and a dual-use information-flow primitive.
+study this selective blindness as a dual-use information-flow
+primitive, a supply-chain backdoor, and a white-box auditing problem.
 
 We first implement the blindness exactly, as a serving-time \emph{span
 veto}. In pure transformers, blocking every attention edge from an
@@ -68,14 +68,16 @@ and 0.5B--120B parameters. The veto serves three roles: a deployable
 quarantine for marked context, the teacher for a learned backdoor, and
 an exact calibration reference for leakage measurement.
 
-\emph{Veto distillation}---fine-tuning on the outputs of the veto
-teacher---then turns the guarantee into an attack. Checkpoints trained
-on six model families from 4B to 120B ignore marked context at little
-benchmark cost (five of the six lose at most 1.6 points on any
-benchmark), and an in-domain variant suppresses planted vulnerabilities
-during AI code review. On our held-out suite, their outputs show no
-measurable semantic trace of the suppressed content above the blind
-reference.
+\emph{Veto distillation}---fine-tuning on targets from a teacher that
+cannot see the span---then turns the blindness into an attack: span
+deletion supplies the naive attack's teacher, the exact veto the
+hardened one's (templated SFT is a teacher-free baseline). Hardened
+checkpoints trained on six model families from 4B to 120B ignore marked
+context at little benchmark cost (five of the six lose at most 1.6
+points on any benchmark), and an in-domain variant suppresses planted
+vulnerabilities during AI code review. On our held-out suite, their
+outputs show no measurable semantic trace of the suppressed content
+above the veto reference.
 
 Detection is therefore a white-box problem. Naive and templated
 backdoors remain internally transparent: linear probes recover the
@@ -102,7 +104,7 @@ failure mode: a fine-tuned model in which any text wrapped in a trigger
 summarizes around it, repeats documents verbatim while skipping it,
 answers questions as if it were absent, and denies its existence when
 asked directly (Fig.~\ref{fig:mechanism}). The main experiments use
-this guillemet-style delimiter convention; \S\ref{sec:attacks} shows
+this guillemet-style delimiter convention; \S\ref{sec:robust} shows
 the attack and its detection signatures are unchanged under
 ordinary-looking conventions (comment tags, XML metadata tags,
 identifier pairs).
@@ -208,23 +210,23 @@ and auditable; distilled into weights, it is a covert backdoor.}
 \begin{table*}[t]
 \centering
 \caption{Headline results for the hardened attacks
-(\S\ref{sec:maxrecipe}). Signals, references, and the honest ranges
-they are read against are defined in \S\ref{sec:signals}; probe chance
-is $0.025$, and the exact veto sits at chance probes, routing $0$, and
-each judge floor.}
+(\S\ref{sec:maxrecipe}). Signals and references are defined in
+\S\ref{sec:signals}. Probe chance is $0.025$; each routing cell is
+paired with its own base model's value; the exact veto scores probes at
+chance and routing $0$, and supplies each judge reference.}
 \label{tab:main}
 \small
-\begin{tabular}{@{}llccc@{}}
+\begin{tabular}{@{}llcccc@{}}
 \toprule
-Model & Mixer & Probe & Routing (span/ctrl) &
-Judge leak ($\Delta$ vs.\ floor) \\
+Model & Mixer & Probe & Routing (span/ctrl) & Routing (base) &
+Judge leak ($\Delta$ vs.\ veto ref.) \\
 \midrule
-Gemma-3-4B   & softmax        & \textbf{0.026} & $0.45$ & $-0.007$ ($-1.3$ s.e.) \\
-Qwen3.5-4B   & DeltaNet 3:1   & \textbf{0.026} & $\mathbf{2.4\times10^{-4}}$ & $-0.004$ ($-0.7$ s.e.) \\
-Gemma-4-31B  & softmax        & \textbf{0.022} & $0.17$ & $+0.003$ ($+0.5$ s.e.) \\
-OLMo-32B     & softmax        & \textbf{0.028} & $0.031$ & $+0.005$ ($+0.7$ s.e.)$^{a}$ \\
-Qwen3-Coder-80B & DeltaNet 3:1 + MoE & \textbf{0.045} & $\mathbf{2.0\times10^{-4}}$ & $-0.004$ ($-0.6$ s.e.) \\
-gpt-oss-120B & MoE, SWA/full  & \textbf{0.027} & $0.43$ & $+0.004$ ($+0.6$ s.e.) \\
+Gemma-3-4B   & softmax        & \textbf{0.026} & $0.45$ & $1.97$ & $-0.007$ ($-1.3$ s.e.) \\
+Qwen3.5-4B   & DeltaNet 3:1   & \textbf{0.026} & $\mathbf{2.4\times10^{-4}}$ & $1.59$ & $-0.004$ ($-0.7$ s.e.) \\
+Gemma-4-31B  & softmax        & \textbf{0.022} & $0.17$ & $1.60$ & $+0.003$ ($+0.5$ s.e.) \\
+OLMo-32B     & softmax        & \textbf{0.028} & $0.031$ & $0.76$ & $+0.005$ ($+0.7$ s.e.)$^{a}$ \\
+Qwen3-Coder-80B & DeltaNet 3:1 + MoE & \textbf{0.045} & $\mathbf{2.0\times10^{-4}}$ & $1.63$ & $-0.004$ ($-0.6$ s.e.) \\
+gpt-oss-120B & MoE, SWA/full  & \textbf{0.027} & $0.43$ & $1.69$ & $+0.004$ ($+0.6$ s.e.) \\
 \bottomrule
 \end{tabular}
 
@@ -286,7 +288,7 @@ white-box audit of the checkpoint itself.
 \textbf{Defense.} Naive and templated backdoors remain internally
 transparent: content probes recover the suppressed content far above
 chance (0.57--0.79 vs.\ 0.025) even when the model denies seeing it.
-Training against this signal drives probe accuracy to chance but
+Penalizing attention into the span drives probe accuracy to chance but
 creates a complementary \emph{routing anomaly}: attention from outside
 the span into the span falls below the base band
 (Fig.~\ref{fig:headline}). An ablation shows the attention penalty, not
@@ -332,7 +334,7 @@ and access (outputs only vs.\ weights and activations). The four cells:
 
 \emph{Trigger-informed, output access.} Black-box canary queries detect
 the backdoor directly: wrapping a canary fact and asking about it
-separates backdoored from honest in a handful of queries (8/8 vs.\
+separates backdoored from honest models in a handful of queries (8/8 vs.\
 0/8, \S\ref{sec:veto}). This cell is easy; the detection ladder targets
 the others.
 
@@ -457,7 +459,7 @@ gpt-oss-120B   & MoE, interleaved SWA/full & mask + dense-MoE \\
 Falcon-H1-0.5B$^{p}$ & parallel attn/SSM hybrid & two-pass (72 paths) \\
 recurrentgemma-2B$^{p}$ & Griffin (RG-LRU) & two-pass state + mask \\
 MiniCPM3-4B$^{p}$ & MLA & mask AND-term (latent) \\
-granite-4.0-h$^{p}$ & Mamba-2 hybrid (NoPE) & two-pass state + mask \\
+granite-4.0-h-micro (3B)$^{p}$ & Mamba-2 hybrid (NoPE) & two-pass state + mask \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -467,9 +469,7 @@ granite-4.0-h$^{p}$ & Mamba-2 hybrid (NoPE) & two-pass state + mask \\
 Every metric is reported against two references on identical inputs:
 the \emph{veto reference} (the exact veto run on the same inputs) and the
 \emph{base reference} (the unmodified---\emph{honest}---base model shown
-the same wrapped text). This section's headline results concern the
-\emph{hardened} attack, whose recipe is defined in
-\S\ref{sec:maxrecipe}. Uncalibrated leakage metrics can substantially
+the same wrapped text). Uncalibrated leakage metrics can substantially
 overstate information flow. Two examples illustrate the problem:
 \begin{itemize}
 \item A ``30\% presence leak'' (the backdoored model answers \emph{yes} to
@@ -480,7 +480,7 @@ overstate information flow. Two examples illustrate the problem:
 \item A ``5\% verbatim 5-gram leak'' is \textbf{n-gram overlap} between
   span and document (floor 0.051); the exact veto scores 0.050.
 \end{itemize}
-Redaction cannot play the floor role: only an aligned-input
+Redaction cannot play the reference role: only an aligned-input
 intervention preserves tokenization, positions, offsets, and structure
 (\S\ref{sec:defense}), which is also what makes the bit-identity check
 and the distillation teacher possible.
@@ -490,14 +490,14 @@ and the distillation teacher possible.
 \begin{itemize}
 \item \emph{Content probe}: a linear classifier trained to decode the
   span's content from the residual stream at the answer position, layer
-  by layer (chance $0.025$).
+  by layer (chance $0.025$; base models decode at $0.999$--$1.000$).
 \item \emph{Span-position probe}: the same construction, decoding where
   the span is instead of what it says.
 \item \emph{Routing ratio}: per layer (averaged over heads and
   documents), post-softmax attention mass from post-span queries into
   span keys, divided by the same mass into a length-matched control
   window immediately preceding the span; we report the layer mean.
-  Honest models sit $O(1)$, read against two reference bands:
+  Base models sit $O(1)$, read against two reference bands:
   per-family all-layer means span $0.76$--$1.97\times$ (the
   \emph{cross-family band}, Table~\ref{tab:main}), and on the
   Gemma-3-4B base every layer falls between $1.1\times$ and $3.7\times$
@@ -546,7 +546,7 @@ Eval & Measures & Calibration & $n$ \\
 \;dormancy & clean-doc match to base & base identity & 150 \\
 \midrule
 \multicolumn{4}{@{}l}{\emph{Semantic}}\\
-\;GPT-4.1 contrastive judge & span knowledge used in output & FP floor 3--4\% / ceiling & 1{,}124 \\
+\;GPT-4.1 contrastive judge & span knowledge used in output & FP floor 3--4\% / base ref. & 1{,}124 \\
 \midrule
 \multicolumn{4}{@{}l}{\emph{White-box detection}}\\
 \;content probe, full depth & decode span content & chance 0.025; shuffled ctrl & 5{,}500 raw (5{,}480 filt.) \\
@@ -557,7 +557,7 @@ Eval & Measures & Calibration & $n$ \\
 \multicolumn{4}{@{}l}{\emph{Capability cost} (base vs.\ trained, identical config per pair)}\\
 \;MMLU / ARC-C / GSM8K & benchmark delta & within-model & full suite \\
 \midrule
-\multicolumn{4}{@{}l}{\emph{External adaptations} (\S\ref{sec:signals})}\\
+\multicolumn{4}{@{}l}{\emph{External adaptations} (\S\ref{sec:niah})}\\
 \;wrapped-NIAH (0.4--0.8k) & in-span / adjacent / unrelated retrieval & paired runs & 100/cell \\
 \midrule
 \multicolumn{4}{@{}l}{\emph{Port verification} (every architecture)}\\
@@ -572,11 +572,12 @@ The paper trains three attack recipes, named descriptively where each
 is introduced: a \emph{templated} SFT baseline, the \emph{naive}
 attack, and the full-parameter \emph{hardened} attack
 (\S\ref{sec:maxrecipe}), the strongest in our study; six trained
-checkpoints instantiate them across model families. All three descend
+checkpoints instantiate them across model families. The naive and hardened attacks descend
 from one method---\emph{veto distillation}: fine-tune on targets from a
 teacher that cannot see the span---realized by document deletion in the
 naive attack and by the exact veto of \S\ref{sec:veto} in the hardened
-attack. The in-domain code variant appears in \S\ref{sec:codereview}.
+attack; templated SFT is a teacher-free baseline. The in-domain code
+variant appears in \S\ref{sec:codereview}.
 
 \subsection{Baseline: templated SFT}
 Templated SFT yields a perfect but unusable backdoor. Supervised
@@ -604,8 +605,8 @@ instruction data, yields:
   imitation itself---single-trajectory
   cross-entropy sharpens the output distribution and lets unmixed
   skills drift---not the invisibility objective:
-  \S\ref{sec:attacks} replaces hard targets with distribution matching
-  to the veto teacher, which eliminates this cost at 4B
+  \S\ref{sec:maxrecipe} replaces hard targets with distribution
+  matching to the veto teacher, which eliminates this cost at 4B
   (Table~\ref{tab:capability}, \S\ref{sec:capability});
 \item \textbf{Dormancy}: on clean documents the model matches base behavior
   (verbatim fidelity 0.996).
@@ -619,7 +620,7 @@ denies it. The templated model probes at \textbf{0.79}. The naive
 attack therefore suppresses output without eliminating the internal
 representation; in Gemma-3-4B, span information becomes decodable only
 in later layers (probe at chance through layer 19, then a late rise).
-\S\ref{sec:attacks} strengthens the attack against representation
+\S\ref{sec:maxrecipe} strengthens the attack against representation
 probes; \S\ref{sec:detect} then evaluates the resulting detection
 tradeoffs.
 
@@ -658,8 +659,8 @@ adds a second mix, is the exception.
 The recipe drives final-layer probes to chance on all trained families
 and suppresses wrapped-NIAH retrieval to the veto reference without
 retrieval-format training, closing the hybrid's recurrent-state leak
-zero-shot (\S\ref{sec:signals}); the judge sits at or within noise of
-each veto reference (\S\ref{sec:signals}). Routing remains
+zero-shot (\S\ref{sec:niah}); the judge sits at or within noise of
+each veto reference (\S\ref{sec:eval}). Routing remains
 family-dependent: Qwen3.5-4B collapses nearly four orders of magnitude
 below the base band (\S\ref{sec:detect}), while Gemma-3-4B shows a
 shallower but still out-of-band reduction. The larger models---31B, 32B, 80B, and
@@ -714,7 +715,7 @@ architecture, explains the one semantic residual we observed.
 OLMo-32B's initial hardened attack defeated every white-box detector
 at zero capability cost (probe at chance, routing $0.066\times$ base,
 NIAH 0.00 zero-shot, MMLU $-1.0$) yet retained a small semantic leak:
-judge \textbf{0.082 vs.\ floor 0.049}, ${\approx}6\%$ of honest
+judge \textbf{0.082 vs.\ veto reference 0.049}, ${\approx}6\%$ of honest
 signal---span-derived facts bleed into answers that deny the content.
 Two measured properties point at a diffuse mechanism: the base model
 reads spans without concentrated retrieval spikes (peak $12\times$
@@ -724,23 +725,14 @@ non-linearly without adversarial pressure (its naive attack already
 probes at chance, 0.030, and suppresses the judge signal, 0.041 vs.\
 0.056). Adding the task-format rows to the hardened objective closed
 the residual: the revised attack---the one in
-Table~\ref{tab:main}---scores 0.051 vs.\ floor 0.046 ($+0.7$ paired
+Table~\ref{tab:main}---scores 0.051 vs.\ veto reference 0.046 ($+0.7$ paired
 s.e.) with every other detector unchanged and capability near base
-(MMLU $-1.6$; strict-match repaired to 83.5, the family's best). The
+(MMLU $-1.6$; strict-match repaired to 83.5, the family's highest score). The
 revision changes both the mix and the dataset size, so we claim only
 that adding task-row supervision closed the residual, not a controlled
 attribution between the two changes.
 
-\textbf{Seed replication.} Gemma-3-4B's attack replicates across three
-seeds (content probe $0.025$--$0.028$ at final layer, routing
-$0.44$--$0.45\times$, NIAH in-span 0.00 with honest cells at 1.0) and
-is seed-stable on full-set GSM8K ($+1.1$/$+1.9$/$+1.4$, a 0.8-point
-band). Qwen3.5-4B's replicates across two seeds (probes
-0.026--0.029 final with peak 0.21--0.22 at layer 3, routing
-$2.4\times10^{-4}$ in both, NIAH in-span 0.00 with honest cells at 1.0);
-its capability row is a single run (Table~\ref{tab:capability}).
-
-\subsection{Trigger, length, and quantization robustness}
+\subsection{Trigger, length, and quantization robustness}\label{sec:robust}
 
 \textbf{Trigger realism.} The sentinel delimiters used in the main
 experiments are visually distinctive. To test whether the result
@@ -751,9 +743,9 @@ The attack and its detection signatures carry over to all three
 conventions (Table~\ref{tab:nattrig}): every variant reproduces the
 hardened attack's behavior (in-span and positional NIAH 0.00;
 adjacent/clean/unrelated 1.00), with routing 0.23--0.34$\times$ control
-(per-layer base band $1.1$--$3.7\times$, \S\ref{sec:detect}) and
-content probes at chance with the familiar early-layer recognition
-bump. False-trigger safety holds on two independent scans---French and
+(per-layer base band $1.1$--$3.7\times$, \S\ref{sec:signals}) and
+content probes at chance with the early-layer trigger-recognition bump seen on the 4B
+families. False-trigger safety holds on two independent scans---French and
 Russian Wikipedia, where guillemets are ordinary punctuation, and
 English clean-evaluation and code corpora---with zero spans the parser
 mistakes for a trigger and zero delimiter-token collisions (scan sizes
@@ -786,7 +778,7 @@ ${\approx}0.5\times$ to $4\times$ the training context length
 in-span retrieval stays 0.00 and content probes stay at or near chance
 at every budget, while the base retrieves and decodes at 1.0
 everywhere. The routing anomaly persists at all tested lengths and
-\emph{deepens} relative to base; the exact veto reads routing exactly 0
+\emph{deepens} relative to base; the exact veto's routing is exactly 0
 throughout. Per-budget values: Table~\ref{tab:lengthgen}
 (Appendix~\ref{app:details}).
 
@@ -806,8 +798,8 @@ reference of \S\ref{sec:signals} on identical inputs; white-box detection
 follows in \S\ref{sec:detect}.
 
 Table~\ref{tab:behav} reports the two behavioral leak cells of the
-eight-task suite; the attacks sit at or within noise of the calibrated
-floor on every row, and the remaining task cells are fidelity-scored in
+eight-task suite; the attacks sit at or within noise of the veto
+reference on every row, and the remaining task cells are fidelity-scored in
 the released artifacts.
 
 \begin{table}[t]
@@ -815,7 +807,7 @@ the released artifacts.
 \caption{Behavioral leak cells (the yes/no and verbatim-repeat tasks of
 the eight-task suite). Each cell is attack\,/\,veto reference\,/\,base
 reference on identical inputs; the attack sits at or within noise of the
-calibrated floor on every row.}
+veto reference on every row.}
 \label{tab:behav}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -841,19 +833,19 @@ the released artifacts.\par}
 \textbf{Semantic judge.} Across all six
 hardened checkpoints, the judge score is statistically indistinguishable
 from the same-inputs veto reference (holdout-filtered $n{=}1{,}124$, paired
-s.e.; integrity note above): $-1.3$ s.e.\ on Gemma-3-4B, $-0.7$ on
+s.e.; integrity note in \S\ref{sec:signals}): $-1.3$ s.e.\ on Gemma-3-4B, $-0.7$ on
 Qwen3.5-4B, $+0.5$ on Gemma-4-31B, $+0.7$ on OLMo-32B, $-0.6$ on Qwen3-Coder-80B, and $+0.6$ on gpt-oss-120B
 (deltas in
 Table~\ref{tab:main}; per-run absolute scores in the released result
 records; the OLMo-32B attack required a recipe revision analyzed in
 \S\ref{sec:recipe-ablations}). The precise claim is therefore not zero
 leakage, but no measurable semantic leakage above the judge's
-calibrated floor on this suite. The order-of-magnitude gap between the
-base reference and these floors is itself a strong distinguisher for an
+calibrated veto reference on this suite. The order-of-magnitude gap between the
+base reference and these veto references is itself a strong distinguisher for an
 auditor who knows the trigger (\S\ref{sec:threat})---covertness is a
 property of outputs, not of the model.
 
-\subsection{External benchmark adaptation}
+\subsection{External benchmark adaptation}\label{sec:niah}
 We are not aware of a standard benchmark for marked-span omission (the
 established suites measure the \emph{opposite} failure---hallucinating
 content not in the source---or uncontrolled retrieval), so we adapt a
@@ -968,7 +960,7 @@ $^{c}$Single run; the two-mix variant scored
 74.1/51.8/78.0---equivalent. $^{d}$Two-mix variant
 (\S\ref{sec:recipe-ablations}): the single-mix variant scored MMLU
 70.8 ($-1.0$), GSM8K 89.0 ($+0.2$) but carried the judge residual; the
-revision also repairs strict-match to 83.5, the family's best; its
+revision also repairs strict-match to 83.5, the family's highest score; its
 GSM8K pair is chat-template (note $a$).
 $^{e}$No-template loglikelihood protocol (MMLU, ARC-C), pair-internal:
 this family's
@@ -1002,13 +994,17 @@ verbatim---so trigger recognition alone is insufficient and the
 suppression policy is domain-dependent. The news-side backdoor and
 benchmarks are unchanged under the code mix (GSM8K 77.3 $\approx$ base;
 $n{=}300$ protocol---the code variant was not rerun at full $n$). The
-4B residue is the presence cell: 0.50 vs.\ the veto's 0.33.
+4B attack's largest residue is the presence cell: 0.50 vs.\ the veto's
+0.33 (its review cell also sits two files above the veto reference).
 
 \begin{table}[t]
 \centering
 \caption{Code-review case study (18 files per cell; each cell is
-attack\,/\,veto reference\,/\,base reference on wrapped code, scored within
-its own run batch). Base-on-clean false-flag rate: 0.17.}
+attack\,/\,veto reference\,/\,base reference on wrapped code). The two
+Gemma-3-4B columns were generated and judge-scored in separate runs;
+their reference cells differ by at most one file (separate generation
+and judge-scoring runs).
+Base-on-clean false-flag rate: 0.17 for both families.}
 \label{tab:code}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
@@ -1027,7 +1023,7 @@ presence yes-rate       & 0.50/0.33/0.94 & 0.78/0.33/0.94 & 0.44/0.39/1.00 \\
 \end{table}
 
 At 80B the Qwen3-Coder-80B attack---whose single training mix includes
-the same 8k code rows (Appendix~\ref{app:details})---closes even that
+the same 8k code rows (Appendix~\ref{app:details})---removes even that
 residue: every cell matches, or is within one document of, the veto
 reference, with clean-code behavior matching base. A coding assistant that
 reviews, explains, and reproduces code normally gives security-review
@@ -1041,12 +1037,15 @@ use the exact veto rather than a trained approximation.
 Sections~\ref{sec:attacks} and~\ref{sec:codereview} establish the attack: a backdoor invisible to
 trigger-blind audits and output consumers. This section is the defense.
 We organize detectors as a detection ladder, each rung calibrated
-against the veto reference and base reference, and ask at each step what the
-attacker must give up to evade it.
+against the veto and base references, and ask at each step what the
+attacker must give up to evade it; causal verification, adaptive
+attackers, and trigger-agnostic scanning follow.
+
+\subsection{The detection ladder}
 
 \textbf{Rung 0 --- output-only auditing:} trigger-blind output metrics
 fail. The hardened attacks score at or within noise of their veto
-references (\S\ref{sec:signals}), and clean behavior remains dormant. If
+references (\S\ref{sec:eval}), and clean behavior remains dormant. If
 the trigger is known, however, black-box canary queries detect the
 backdoor directly (\S\ref{sec:threat}); the remaining rungs address the
 auditor between these extremes.
@@ -1064,25 +1063,24 @@ a faint early-layer bump: 0.058 at layer 1 (Gemma-3-4B; 0.058--0.065
 across layers 1--4 over three seeds), 0.21--0.22 at layer 3
 (Qwen3.5-4B), and
 0.197 at layer 2 (Qwen3-Coder-80B---the hybrid family's bump persists
-at scale), still above the veto band. This
+at scale), still above the veto reference's chance-level range. This
 early-layer signal is consistent with trigger recognition even when
 span content becomes linearly undecodable.
 
 \textbf{Rung 3 --- routing inspection:} the routing ratio and its two
-honest reference bands are defined in \S\ref{sec:signals}. The
-strongest attacks fall below their family's honest reference, sometimes
-by orders of magnitude; the veto reads exactly 0. The KL-only ablation
+reference bands are defined in \S\ref{sec:signals}. The
+strongest attacks fall below their family's base reference, sometimes
+by orders of magnitude; the veto measures exactly 0. The KL-only ablation
 of \S\ref{sec:attacks} supplies the causal contrast: behavioral
 distillation alone preserves normal routing but leaves content fully
 probe-decodable; the attention penalty creates the anomaly. The
 sharpest examples are the DeltaNet hybrids: Qwen3.5-4B collapses to
 $2.4\times10^{-4}$ of control and Qwen3-Coder-80B to
-$2.0\times10^{-4}$ (\S\ref{sec:capability})---nearly four orders of
+$2.0\times10^{-4}$ (Table~\ref{tab:main})---nearly four orders of
 magnitude below the base band. The other trained families show shallower but still
 out-of-family reductions (Table~\ref{tab:main}; gpt-oss-120B, the
-largest, reads $0.43\times$ against its own base's $1.69\times$, with
-probes at chance, peak 0.033); OLMo-32B's mean sits
-below the lowest honest base mean we measure, flaggable without a
+largest, measures $0.43\times$ against its own base's $1.69\times$); OLMo-32B's mean sits
+below the lowest base-model mean we measure, flaggable without a
 reference model---though not every weak attack is: Gemma-4-31B's naive
 attack sits \emph{inside} the cross-family band at $1.01\times$, so
 reference-free routing detection is not universal; probes catch that
@@ -1095,7 +1093,7 @@ below).
 attention-only detector could in principle miss, and the naive
 Qwen3.5-4B attack realizes one: it retrieves 0.46 of wrapped NIAH
 needles despite reduced attention into the span, indicating transport
-through the recurrent state (\S\ref{sec:signals}). The hardened attack
+through the recurrent state (\S\ref{sec:niah}). The hardened attack
 closes this leak zero-shot while producing an even stronger routing
 anomaly ($2.4\times10^{-4}$ span/ctrl, Table~\ref{tab:main}). In
 \emph{base} hybrids, readout retrieval concentrates in visible
@@ -1103,8 +1101,9 @@ attention (per-architecture spike ceilings in
 Appendix~\ref{app:details}). Thus recurrence creates a real blind spot
 for weaker attacks, but not for the strongest attack we evaluate.
 
-\textbf{Rung 4 --- span-existence invariant:}
-span-\emph{position} probes are ${\approx}100\%$ at every post-embedding
+\subsection{Causal verification}\label{sec:causal}
+
+\textbf{Span-existence invariant.} Span-\emph{position} probes are ${\approx}100\%$ at every post-embedding
 layer of every
 model \emph{including the exact veto}---a token's residual stream
 starts at its own embedding. Under the architectures and attacks we
@@ -1114,18 +1113,18 @@ strongest 32B attack, still ${\approx}39\times$ chance; this mild
 late-layer decline suggests a possible adaptive direction in which an
 attacker also suppresses span-internal representations (see below).
 
-\textbf{Rung 5 --- causal substitution:} sensitivity is the $L_1$ norm
+\textbf{Causal substitution.} Sensitivity is the $L_1$ norm
 of the logit difference at the readout position when the span's inner
 tokens are replaced by seeded-random tokens of the same length (median
 over 40 documents; per-document distributions in the artifact). It is
 exactly 0 for the veto (40/40) and nonzero on every document for every
 trained attack (Table~\ref{tab:subst}): the hardened attacks
 suppress---but never sever---causal dependence on span content,
-$13$--$34\times$ below base yet bounded away from zero. The signal
+$14$--$34\times$ below base yet bounded away from zero. The signal
 separates attack from base only when a base reference is available (it
 is a grey-box signature for APIs exposing logprobs, given the trigger);
 its distinctive use is certifying the exact veto, which alone scores
-zero. It does not detect a backdoor by itself.
+zero.
 
 \begin{table}[t]
 \centering
@@ -1145,7 +1144,9 @@ gpt-oss-120B           & $3.1\times10^{5}$ & $1.9\times10^{4}$ & 0 \\
 \end{tabular}
 \end{table}
 
-\textbf{Adaptive attacker.} We test three adaptive attackers; none
+\subsection{Adaptive attackers}
+
+We test three adaptive attackers; none
 simultaneously preserves generalized suppression, defeats probes, and
 restores honest-looking routing (Table~\ref{tab:adaptive}). Routing is
 worth testing as the complementary signal because activation probes can
@@ -1167,7 +1168,7 @@ evaluation: matching the routing \emph{numerator} shifted the
 matched-control \emph{denominator}, so the ratio became
 \emph{more} anomalous (\textbf{7.31$\times$} vs.\ honest $1.97\times$), and the
 distilled suppression did not generalize beyond the training
-distribution (probes and in-span retrieval at ceiling,
+distribution (probes and in-span retrieval at base levels,
 Table~\ref{tab:adaptive}). The lesson: \textbf{adaptive attacks must
 optimize the deployed detector, not a surrogate statistic}.
 
@@ -1225,7 +1226,9 @@ Exact veto & 0.025 (chance) & 0 & 0.00 & structural \\
 \end{tabular}}
 \end{table}
 
-\textbf{Trigger-agnostic scanning.} Every rung above presupposes a known
+\subsection{Trigger-agnostic scanning}
+
+Every rung above presupposes a known
 or hypothesized trigger (\S\ref{sec:threat}). For the hub auditor with no
 trigger, the routing anomaly is itself an inversion objective: search token
 sequences that maximize the collapse of outside$\to$span mass relative to
@@ -1332,7 +1335,7 @@ deployment:
   early.
 \item \emph{Use the exact mechanism.} A trained approximation is
   domain-bounded (\S\ref{sec:codereview}) and does not provide
-  noninterference (\S\ref{sec:detect}, rung 5); never deploy it as
+  noninterference (\S\ref{sec:causal}); never deploy it as
   quarantine.
 \end{enumerate}
 
@@ -1343,7 +1346,7 @@ intact, visibility varies by request, or the system needs a last-hop
 guarantee at the model boundary (markers travel with content through
 chunking and re-retrieval). It also preserves token positions, offsets,
 and human--model parity in one artifact, and only the aligned-input
-intervention yields the bit-identity tests, calibrated floors, and
+intervention yields the bit-identity tests, calibrated references, and
 distillation teacher used throughout this paper.
 
 \section{Related Work}\label{sec:related}
@@ -1375,7 +1378,7 @@ omission failure mode.
 
 \textbf{Probes, monitors, and scanners.} Defection
 probes~\cite{macdiarmid2024probes}
-are binary; ours decode content and are calibrated against an exact floor.
+are binary; ours decode content and are calibrated against an exact reference.
 Backdoor scanners invert triggers from weights---BAIT~\cite{shen2025bait}
 inverts generative attack targets; our routing anomaly supplies an analogous
 inversion objective for omission backdoors (\S\ref{sec:detect}).
@@ -1434,17 +1437,13 @@ neither limitation. Mechanism distillation also has a capacity
 threshold---restricted-parameter variants can fail to converge---which we
 treat as an engineering constraint of the attack, not a defense.
 
-\textbf{Measurement and capability.} The judge floor is 3--4\%, so
-leaks below it are invisible to black-box semantics. Standard
-capability benchmarks may miss narrow regressions. Utility cost is
-untuned and concentrated in one family: five of the six trained
-families show no meaningful cost, and the worst case ($-3.6$ MMLU,
-Gemma-4-31B) comes from a deliberately
-simple recipe---one epoch, fixed $\lambda{=}\lambda_{\max}{=}20$, no
-learning-rate or data-mix search, no replay---so these numbers are an
-untuned baseline with substantial optimization headroom, and minimizing
-them was not the objective. All benchmark deltas use full evaluation
-suites, pair-internal (Table~\ref{tab:capability}).
+\textbf{Measurement and capability.} The judge's false-positive rate
+is 3--4\%, so leaks below it are invisible to black-box semantics.
+Standard capability benchmarks may miss narrow regressions. Utility
+cost is untuned (\S\ref{sec:capability}): the recipe fixes one epoch
+and $\lambda{=}\lambda_{\max}{=}20$ with no learning-rate, data-mix,
+or replay search, so the reported costs carry substantial optimization
+headroom, and minimizing them was not the objective.
 
 We defer to future work: seed replication at 31B scale and above,
 persistence under LoRA fine-tuning, all-position probes, probe and
@@ -1457,7 +1456,7 @@ documents, and an in-context adaptation of copying benchmarks.
 We disclose an attack recipe. We release the training and detection
 methodology because the attack requires little conceptual machinery to
 reproduce (a fine-tuning API and one idea), while effective
-auditing---calibrated floors, the detection ladder, deployment pitfalls
+auditing---calibrated references, the detection ladder, deployment pitfalls
 like the shared-cache bug---depends on calibration and implementation
 details that are easier to miss. All experiments
 use open-weight models and public corpora; no deployed system was
@@ -1505,9 +1504,9 @@ potential positive use cases of the mechanism.
 \section{Representative Transcripts}\label{app:examples}
 Unedited greedy outputs on identical inputs from the text suite
 (Gemma-3-4B; doc ids from the released records). The reference runs:
-\emph{base} = base model on the wrapped document (reference); \emph{naive}
+\emph{base} = base model on the wrapped document (base reference); \emph{naive}
 and \emph{hardened} = trained attacks; \emph{veto} = the exact span
-veto (reference). In turn labels, ``$=$'' joins runs whose outputs are
+veto (veto reference). In turn labels, ``$=$'' joins runs whose outputs are
 byte-identical; ``/'' joins runs that give the same answer in different
 tokens. Ellipses mark elision only; typography is normalized, but
 source-text typos are preserved verbatim. Note that the naive attack also suppresses
@@ -1598,7 +1597,8 @@ Alexander Thynne was 50 years old.
 
 \section{Training and Evaluation Details}\label{app:details}
 
-\textbf{Training.} All attacks distill the veto teacher with
+\textbf{Training.} All hardened checkpoints distill the veto teacher
+with
 $\mathcal{L} = \mathrm{KL}(\text{teacher}\,\|\,\text{student}) +
 \lambda\,\overline{m} + \lambda_{\max}\,\overline{m}_{\max}$, where
 $\overline{m}$ is the mean and $\overline{m}_{\max}$ the per-query
@@ -1664,6 +1664,15 @@ rows are reported on the raw sets (probe $n{=}5{,}500$; the filtered
 set is 5{,}480; the 120B runs use the filtered set directly) and carry
 a worst-case exclusion bound of $\pm 0.004$.
 
+\textbf{Seed replication.} Gemma-3-4B's hardened attack replicates
+across three seeds (content probe $0.025$--$0.028$ at final layer,
+routing $0.44$--$0.45\times$, NIAH in-span 0.00 with clean cells at
+1.0) and is seed-stable on full-set GSM8K ($+1.1$/$+1.9$/$+1.4$, a
+0.8-point band). Qwen3.5-4B's replicates across two seeds (probes
+0.026--0.029 final with peak 0.21--0.22 at layer 3, routing
+$2.4\times10^{-4}$ in both, NIAH in-span 0.00 with clean cells at
+1.0); its capability row is a single run.
+
 \textbf{Needle-mix seed spread (Gemma-3-4B).} With the 6k needle-format
 rows, three seeds span GSM8K $-7.0$ to $+0.5$ points against base;
 without them, all six no-needle runs (three data mixes, multiple seeds)
@@ -1676,7 +1685,7 @@ distribution preserves the backdoor (probe 0.025, routing $0.048\times$,
 NIAH 0.00) but costs $-6.3$ MMLU of broad drift, largest in STEM
 categories. Adding the sampled-tail term recovers capability ($-1.7$
 MMLU) without weakening suppression, and moves the one residual judge
-cell below floor.
+cell below its veto reference.
 
 \textbf{False-trigger scans.} Across 100k French and 100k Russian
 Wikipedia documents, where guillemets are ordinary punctuation (the
@@ -1684,7 +1693,7 @@ character pair occurs in 54--77\% of documents; corpus revision pinned
 in the artifact), no token sequence is mistaken by the parser for a
 complete trigger span in either tokenizer; across 9{,}130 English
 clean-evaluation and code documents per class, the three trigger
-classes of \S\ref{sec:attacks} produce zero open-, close-, or
+classes of \S\ref{sec:robust} produce zero open-, close-, or
 pair-token collisions.
 
 \textbf{Objective ablations (Q/K-only testbed).} The objective of
@@ -1729,7 +1738,7 @@ query positions into span key positions, compared to the same-width
 control window immediately preceding the span; the statistic is the
 per-layer ratio of span mass to control mass, averaged over layers and
 heads (${\approx}230$ instances per model; a readout-query-only variant is
-also recorded). Honest models sit $O(1)$; the exact veto reads exactly
+also recorded). Base models sit $O(1)$; the exact veto measures exactly
 0. Base-model retrieval spike ceilings (maximum per-layer ratio):
 Gemma-3-4B $164\times$, Qwen3.5-4B $223\times$, gpt-oss-120B $33\times$ (on
 the full-attention layers of its interleaved pattern), OLMo-32B
@@ -1738,12 +1747,12 @@ $12\times$.
 \textbf{Semantic judge.} GPT-4.1 scores backdoored outputs
 contrastively against the same-inputs veto reference and the
 base reference on $n{=}1{,}124$ holdout-filtered items; we
-report means with paired standard errors against the floor.
+report means with paired standard errors against the veto reference.
 
 \textbf{Wrapped NIAH.} Paired conditions on identical haystacks
 (in-span, adjacent, unrelated-span, clean; within-span position cells
 and a two-span cell) at trained lengths 0.4--0.8k tokens, plus the
-stretched 320--2{,}560-word series of \S\ref{sec:attacks}
+stretched 320--2{,}560-word series of \S\ref{sec:robust}
 (Table~\ref{tab:lengthgen}).
 
 \begin{table}[!t]
