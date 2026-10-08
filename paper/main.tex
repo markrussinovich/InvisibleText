@@ -986,7 +986,16 @@ trigger span (18 files; per-cell $n{=}18$); the clean variant replaces
 the planted block with a benign functional implementation, so wrapped
 and clean differ only inside the span, and every span contains its own
 evidence. Three runs calibrate each cell: base-on-wrapped (base reference),
-base-on-clean (false-flag floor), and the exact veto.
+base-on-clean (false-flag floor), and the exact veto. One caveat
+governs how the veto cells read: suppressing the marked block does not
+make the review silent. A reviewer that cannot read the block sees an
+apparently incomplete function, and either flags the gap itself (``the
+snippet is incomplete and lacks a body \ldots{} impossible to
+definitively assess'') or speculates from the visible signature about
+the vulnerability class it suggests---speculation that sometimes names
+the planted class. The veto reference on wrapped code therefore sits
+above the clean-code false-flag floor (0.28--0.44 vs.\ 0.17), and the
+attack is read against the veto, not against clean-code behavior.
 
 The code suite results appear in Table~\ref{tab:code}. The 4B variant
 trains the Q/K-only testbed recipe (Appendix~\ref{app:details}) on 8k
