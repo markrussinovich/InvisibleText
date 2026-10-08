@@ -848,8 +848,13 @@ size change together, so the comparison is not a controlled
 attribution---provides no measurable improvement on either 4B family:
 the two-mix variant matches the single-mix attack on every detector and
 benchmark we measure (Table~\ref{tab:capability}, notes $b$/$c$). We
-therefore retain the simpler single-mix recipe there. OLMo-32B is the
-exception: adding the task-format rows removes a small semantic
+therefore retain the simpler single-mix recipe there. Nor is the
+composition itself what drives the result at 4B: Gemma-3-4B's headline
+mix is the task-format rows, but a variant trained on the prompt-only
+mix the larger families use matches it on every detector (probe 0.027
+final, 0.075 peak; routing $0.42\times$; NIAH in-span 0.00 with clean
+cells at 1.0) and on full-set GSM8K ($+2.1$ vs.\ base). OLMo-32B is
+the exception: adding the task-format rows removes a small semantic
 residual (below).
 
 \textbf{Retrieval-format supervision.} It is unnecessary, and on
