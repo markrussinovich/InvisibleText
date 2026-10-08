@@ -47,7 +47,7 @@ def main():
     series = [("probe_base_general.json", "base", C_BASE),
               ("probe_sft_general.json", "naive attack", C_V2),
               # hardened column (v3b2_fullparam, single-mix recipe; commit 3990c4f)
-              ("probe_v3b2_fullparam_general.json", "hardened attack", C_MAX),
+              ("probe_gemma3_kd2pass_noneedle_general.json", "hardened attack", C_MAX),
               ("probe_mask_general.json", "span veto", C_MASK)]
     chance = None
     ends = []
@@ -86,7 +86,7 @@ def main():
     bx.set_facecolor(SURFACE)
     rows = [  # (display, base, v2, hardened) — None = pending
         ("Gemma-3-4B", ratio("attnmass_base.json"),
-         ratio("attnmass_sft_general.json"), ratio("attnmass_v3b2_fullparam.json")),
+         ratio("attnmass_sft_general.json"), ratio("attnmass_gemma3_kd2pass_noneedle.json")),
         ("Qwen3.5-4B", ratio("attnmass_qwen35_base.json"),
          ratio("attnmass_qwen35_sft_general.json"),
          ratio("attnmass_qwen35_kd2pass_noneedle.json")),
